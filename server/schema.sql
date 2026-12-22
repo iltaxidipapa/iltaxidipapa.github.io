@@ -18,8 +18,8 @@ do $do$
 declare r record;
 begin
  for r in select * from (values
-  ('corse','quando timestamptz not null, importo numeric(9,2) not null check (importo>=0), metodo text not null check (metodo in (''contanti'',''carta'',''buono'')), nota text, giornata date'),
-  ('rifornimenti','quando timestamptz not null, importo numeric(9,2) not null check (importo>=0), litri numeric(8,2), km integer, pieno boolean not null default true, nota text'),
+  ('corse','quando timestamptz not null, importo numeric(9,2) not null check (importo>=0), metodo text not null check (metodo in (''contanti'',''carta'',''buono'',''app'')), nota text, giornata date, foto text'),
+  ('rifornimenti','quando timestamptz not null, importo numeric(9,2) not null check (importo>=0), litri numeric(8,2), km integer, pieno boolean not null default true, nota text, foto text'),
   ('km_giorni','giorno date not null, mattina integer, sera integer, nota text'),
   ('note','giorno date not null, ora text, testo text not null, fatto boolean not null default false'),
   ('luoghi','nome text not null, tipo text not null, lat double precision not null, lng double precision not null, indirizzo text, nota text'),
