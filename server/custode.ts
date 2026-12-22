@@ -4,7 +4,7 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const UA = "IlTaxiDiPapa/3.0 (uso personale; https://iltaxidipapa.github.io)";
 const prendi = async (u: string, ms = 25000, o: RequestInit = {}) => { const r = await fetch(u, { ...o, headers: { "User-Agent": UA, "Accept": "*/*", ...(o.headers || {}) }, signal: AbortSignal.timeout(ms) }); if (!r.ok) { await r.body?.cancel(); throw new Error(new URL(u).hostname + " " + r.status); } return r; };
-const pulisci = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/&#0?39;|&rsquo;|&apos;/g, "’").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const pulisci = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/&#(?:0?39|8217|x27);|&rsquo;|&apos;/gi, "’").replace(/&#8211;|&ndash;/g, "-").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 const giornoRoma = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const iso = (s: string) => { const m = s.match(/(\d\d)\/(\d\d)\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const metri = (a: number, b: number, c: number, d: number) => Math.hypot((a - c) * 111320, (b - d) * 78000);
@@ -65,6 +65,62 @@ async function concerti() {
   for (const [pagina, luogo] of [["milano-san-siro_55", "Stadio San Siro"], ["milano-ippodromo-snai_391", "Ippodromo Snai San Siro"], ["milano-ippodromo-snai-la-maura_857", "Ippodromo La Maura"]]) for (const [d, n] of await bus(pagina)) metti(d, n, luogo);
   return Object.values(giorni).sort((a, b) => a.dal < b.dal ? -1 : 1);
 }
+// ---- secondo giro (?gruppo=eventi): teatri, palazzetti e concerti più piccoli
+const oraRoma = (d: Date) => d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+type Ev = { dal: string; al?: string; ora?: string | null; fine?: string | null; nome: string; luogo: string; che?: string; u?: string; v?: number };
+const inOrdine = (l: Ev[]) => { const oggi = giornoRoma(), visti = new Set<string>(); return l.filter((e) => { const k = e.dal + (e.ora || "") + e.nome + e.luogo; if ((e.al || e.dal) < oggi || !e.nome || visti.has(k)) return false; visti.add(k); return true; }).sort((a, b) => (a.dal + (a.ora || "")) < (b.dal + (b.ora || "")) ? -1 : 1); };
+async function scala() {
+  const h = await (await prendi("https://www.teatroallascala.org/it/calendario-xs.html", 40000)).text(), out: Ev[] = [];
+  for (const b of h.split('<article class="mcl-evt mcl-type-').slice(1)) {
+    const tipo = b.slice(0, b.indexOf('"')), g = b.match(/datetime="(\d{4}-\d\d-\d\d)[^"]*">\s*(?:Ore\s*)?(\d{1,2}:\d\d)?/); if (!g || !/^(opera|balletto|concerti|grandi_)/.test(tipo)) continue;
+    out.push({ dal: g[1], ora: g[2]?.padStart(5, "0") || null, nome: pulisci(b.match(/mcl-evt-title">([\s\S]*?)<\/h2>/)?.[1] || "").slice(0, 90), luogo: "Teatro alla Scala", che: tipo.startsWith("grandi_") ? "bambini" : tipo });
+  }
+  const l = inOrdine(out); if (l.length < 5) throw new Error("scala: pagina cambiata (" + l.length + ")"); return l;
+}
+async function arcimboldi() {
+  const h = await (await prendi("https://www.teatroarcimboldi.it/all/", 40000)).text(), out: Ev[] = [];
+  // le recite hanno «20:45 to 23:00 - 23 Dicembre 2026»; le righe col periodo intero si saltano
+  for (const m of h.matchAll(/&quot;eventName&quot;:&quot;((?:(?!&quot;,&quot;)[\s\S]){1,200})&quot;,&quot;date&quot;:&quot;(\d{4}-\d\d-\d\d) (\d\d:\d\d)&quot;(?:(?!&quot;eventName)[\s\S]){0,900}?&quot;single_time&quot;:&quot;\d\d:\d\d to (\d\d:\d\d) - /g)) { const n = pulisci(m[1].replace(/&amp;/g, "&").replace(/\\u([0-9a-f]{4})/gi, (_, x) => String.fromCharCode(parseInt(x, 16))).replace(/\\/g, "")); out.push({ dal: m[2], ora: m[3], fine: m[4], nome: n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'’(-])(\S)/g, (_, a, b) => a + b.toUpperCase()) : n, luogo: "Teatro Arcimboldi" }); }
+  const l = inOrdine(out); if (!l.length) throw new Error("arcimboldi: pagina cambiata"); return l;
+}
+const MESE = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+async function sport() {
+  const out: Ev[] = [], errori: string[] = []; let olimpia = false;
+  await Promise.all([
+    (async () => { const h = await (await prendi("https://www.olimpiamilano.com/calendario/", 40000)).text();
+      for (const m of h.matchAll(/"title":"((?:[^"\\]|\\.)*)","start":"(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)\d\dZ","end":"[^"]*","loc":"([^"]*)"/g)) { if (!/forum|allianz cloud/i.test(m[7])) continue; const d = new Date(`${m[2]}-${m[3]}-${m[4]}T${m[5]}:${m[6]}:00Z`), ora = oraRoma(d); olimpia = true; out.push({ dal: giornoRoma(d), ora: ora < "09:00" ? null : ora, nome: String(JSON.parse(`"${m[1]}"`)).replace(/Armani Olimpia/g, "Olimpia").replace(/ vs\.? /, " - "), luogo: /cloud/i.test(m[7]) ? "Allianz Cloud" : FORUM, che: "basket" }); }
+      if (!olimpia) throw new Error("olimpia: pagina cambiata"); })().catch((e) => errori.push(String(e))),
+    (async () => { const h = await (await prendi("https://www.powervolleymilano.it/stagione", 40000)).text(); let n = 0;
+      for (const m of h.matchAll(/(\d{1,2}) ([A-Z][a-z]+) (\d{4}) - ore (\d\d:\d\d)\s*<div[^>]*>[\s\S]{0,200}?<\/div>\s*<div class="l1">([\s\S]*?)<\/div>/g)) { const i = MESE.indexOf(m[2].toLowerCase()), nome = pulisci(m[5]); if (i < 0) continue; n++; if (/^allianz milano/i.test(nome)) out.push({ dal: `${m[3]}-${String(i + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`, ora: m[4], nome, luogo: "Allianz Cloud", che: "volley" }); }
+      if (!n) throw new Error("powervolley: pagina cambiata"); })().catch((e) => errori.push(String(e))),
+  ]);
+  // al Forum giocano anche altri: il suo calendario dà il giorno, non l'ora
+  // deno-lint-ignore no-explicit-any
+  try { const j: any = await (await prendi("https://www.unipolforum.it/__api/search/events?VenueIds=4490&IncludePostponed=true&IncludeCancelled=false&Url=%2Feventi&PageSize=200&Page=1&culture=it-IT")).json();
+    for (const e of j.documents || []) { const s = (e.genres || []).some((g: any) => g.key === "sport") || / vs\.? /.test(e.name), dal = String(e.eventDate).slice(0, 10); if (e.isDeleted || !s || out.some((x) => x.dal === dal && x.luogo === FORUM)) continue; const nome = pulisci(e.name).replace(/Armani Olimpia/g, "Olimpia").replace(/ vs\.? /, " - "); out.push({ dal, ora: null, nome, luogo: FORUM, che: /volley/i.test(nome) ? "volley" : /olimpia/i.test(nome) ? "basket" : "sport" }); } } catch (e) { errori.push(String(e)); }
+  if (errori.length) console.error("sport", errori.join(" | ")); const l = inOrdine(out); if (errori.length > 1 || !l.length) throw new Error(errori.join(" | ") || "sport: niente"); return l;
+}
+// concerti e teatri di tutta Milano da mentelocale.it: una pagina per i concerti e una per i teatri; delle date vicine si legge anche l'ora, una volta sola
+async function altri(prima: Ev[]) {
+  const oggi = giornoRoma(), anno = +oggi.slice(0, 4), noti = new Map((prima || []).filter((e) => e.v).map((e) => [e.u, e])), out = new Map<string, Ev & { via: string }>();
+  for (const [pagina, che] of [["musica", "concerto"], ["teatro", "teatro"]]) {
+    const h = await (await prendi(`https://www.mentelocale.it/milano/${pagina}/`, 40000)).text(); let n = 0;
+    for (const c of h.split('<a class="evc').slice(1)) {
+      const b = c.slice(0, 6000), via = b.match(/href="([^"]+)"/)?.[1] || "", u = via.match(/\/(\d{4,})-/)?.[1], g = b.match(/class="badge">([\s\S]*?)<b>(\d{1,2})<\/b>\s*<span>([A-Z]{3})/), nome = pulisci(b.match(/<h4>([\s\S]*?)<\/h4>/)?.[1] || ""), luogo = pulisci(b.match(/class="eplace">([\s\S]*?)<\/div>/)?.[1] || "").replace(/, Milano$/, ""); if (!u || !g || !nome || !luogo) continue; n++;
+      const mm = MESI.indexOf(g[3].toLowerCase()) + 1; if (!mm) continue; let d = `${anno}-${String(mm).padStart(2, "0")}-${g[2].padStart(2, "0")}`; if (d < oggi) d = (anno + 1) + d.slice(4);
+      const fino = /fino/i.test(g[1]); if (fino && Date.parse(d) - Date.parse(oggi) > 60 * 864e5 || /\bmostra\b|mercatin|\bvisita\b|calendario di iniziative|appuntamenti/i.test(nome) || out.has(u)) continue;
+      out.set(u, { dal: fino ? oggi : d, ...(fino ? { al: d } : {}), nome: nome.slice(0, 150), luogo: luogo.slice(0, 80), che, u, via });
+    }
+    if (n < 20) throw new Error(`mentelocale ${pagina}: pagina cambiata (${n})`);
+  }
+  const l = [...out.values()], limite = giornoRoma(new Date(Date.now() + 14 * 864e5));
+  for (const e of l) { const p = noti.get(e.u!); if (p) { e.v = 1; if (p.ora) e.ora = p.ora; if (p.al && p.al > e.dal && !e.al) e.al = p.al; } }
+  const leggo = l.filter((e) => !e.v && e.dal <= limite).sort((a, b) => a.dal < b.dal ? -1 : 1).slice(0, 30);
+  for (let i = 0; i < leggo.length; i += 5) await Promise.all(leggo.slice(i, i + 5).map(async (e) => { try {
+    const h = await (await prendi(new URL(e.via, "https://www.mentelocale.it").href, 15000)).text(), s = h.match(/<script type="application\/ld\+json"[^>]*>(\{[^<]*"@type":"Event"[^<]*)<\/script>/)?.[1]; e.v = 1; if (!s) return; const j = JSON.parse(s), o = String(j.description || "").match(/\bore (\d{1,2})[.:](\d\d)/);
+    if (o) e.ora = o[1].padStart(2, "0") + ":" + o[2]; const f = String(j.endDate || "").slice(0, 10); if (/^\d{4}-/.test(f) && f > e.dal && !e.al && Date.parse(f) - Date.parse(e.dal) < 60 * 864e5) e.al = f; } catch (x) { console.error("mentelocale", e.u, String(x)); } }));
+  return inOrdine(l.map(({ via: _, ...e }) => e));
+}
 // benzina self nell'area di Milano (Ministero delle Imprese, prezzi comunicati dai gestori)
 async function benzina() {
   const base = "https://www.mimit.gov.it/images/exportCSV/", [a, p] = await Promise.all(["anagrafica_impianti_attivi.csv", "prezzo_alle_8.csv"].map(async (f) => (await prendi(base + f, 60000)).text()));
@@ -104,14 +160,20 @@ async function segna(chiave: string, fai: () => Promise<any>, prima: any) {
   try { const valore = await fai(); const { error } = await db.from("dati_pubblici").upsert({ chiave, valore, aggiornato: ora, controllato: ora, falliti: 0, errore: null }); if (error) throw error; return Array.isArray(valore) ? valore.length : valore?.l?.length ?? "ok"; }
   catch (e) { const m = String((e as Error)?.message || e).slice(0, 200); console.error(chiave, m); await db.from("dati_pubblici").upsert({ chiave, ...(prima ? {} : { valore: null }), controllato: ora, falliti: (prima?.falliti || 0) + 1, errore: m }); return "NO: " + m; }
 }
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const eventi = new URL(req.url).searchParams.get("gruppo") === "eventi", guardia = eventi ? "giro-eventi" : "giro";
   const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
   const { data, error } = await db.from("dati_pubblici").select("chiave,aggiornato,controllato,falliti"); if (error) return J({ errore: error.message }, 500);
   const p = Object.fromEntries(data.map((r) => [r.chiave, r])), eta = (k: string, c: "aggiornato" | "controllato" = "aggiornato") => p[k]?.[c] ? (Date.now() - Date.parse(p[k][c])) / 36e5 : 1e9;
   // chiunque può bussare, ma il giro si fa al massimo una volta ogni mezz'ora
-  if (eta("giro", "controllato") < 0.5) return J({ fermo: true });
-  await db.from("dati_pubblici").upsert({ chiave: "giro", controllato: new Date().toISOString(), aggiornato: new Date().toISOString(), falliti: 0 });
+  if (eta(guardia, "controllato") < 0.5) return J({ fermo: true });
+  await db.from("dati_pubblici").upsert({ chiave: guardia, controllato: new Date().toISOString(), aggiornato: new Date().toISOString(), falliti: 0 });
   const esiti: Record<string, unknown> = {}, fai = async (k: string, f: () => Promise<unknown>) => { esiti[k] = await segna(k, f, p[k]); };
+  if (eventi) {
+    const { data: v } = await db.from("dati_pubblici").select("valore").eq("chiave", "altri").maybeSingle();
+    await fai("scala", scala); await fai("arcimboldi", arcimboldi); await fai("sport", sport); await fai("altri", () => altri(v?.valore || []));
+    return J(esiti);
+  }
   await Promise.all([
     fai("scioperi", scioperi), fai("partite", partite), fai("concerti", concerti), fai("benzina", benzina),
     (async () => { if (eta("posteggi") > 160) await fai("posteggi", posteggi); if (eta("bagni") > 160) await fai("bagni", bagni); })(),
