@@ -1,4 +1,5 @@
 -- Il taxi di Papà: struttura del database
+-- da zero: schema.sql, foto.sql, aggiunte.sql, orari.sql
 create table public.archivi(id uuid primary key default gen_random_uuid(), nome text not null, creato_il timestamptz not null default now());
 insert into public.archivi(nome) values('Il taxi di Papà');
 create table public.profili(

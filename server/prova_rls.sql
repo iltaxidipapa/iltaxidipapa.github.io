@@ -58,4 +58,44 @@ end $$; reset role;
 select pg_temp.sono(''); set local role anon;
 do $$ begin begin perform 1 from public.corse; raise exception 'BUCO anon'; exception when insufficient_privilege then null; end; begin perform public.segno(); raise exception 'BUCO anon segno'; exception when insufficient_privilege then null; end; end $$;
 reset role;
+-- telefono perso, copie, ripristino, dati pubblici
+create function pg_temp.sono(u text,s text) returns void language sql as $$ select set_config('request.jwt.claim.sub',u,true), set_config('request.jwt.claims','{"sub":"'||u||'","session_id":"'||s||'"}',true) $$;
+insert into auth.sessions(id,user_id) values('a1a1a1a1-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001'),('b1b1b1b1-0000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000002'),('b1b1b1b1-0000-4000-8000-000000000002','bbbbbbbb-0000-4000-8000-000000000002'),('c1c1c1c1-0000-4000-8000-000000000001','cccccccc-0000-4000-8000-000000000003');
+select pg_temp.sono('aaaaaaaa-0000-4000-8000-000000000001','a1a1a1a1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ declare c bigint; n int; s1 text; begin
+ s1:=public.segno(); insert into public.spese(id,giorno,tipo,importo) values('sp1','2026-12-22','Pedaggi',5); if public.segno()=s1 then raise exception 'segno non vede le spese'; end if;
+ insert into public.eventi(id,nome,dal) values('ev1','Concerto','2027-06-01'); update public.corse set pagato_il='2026-12-22' where id='da-a'; insert into public.scadenze(id,nome,km,ogni_km) values('sk','Tagliando',130000,15000);
+ c:=public.copia_adesso(); if (select righe from public.copie where id=c)<>(select count(*) from public.corse)+(select count(*) from public.km_giorni)+3 then raise exception 'copia: righe %',(select righe from public.copie where id=c); end if;
+ update public.corse set importo=99,pagato_il=null where id='da-a'; update public.spese set eliminato=true where id='sp1'; insert into public.corse(id,quando,importo,metodo) values('dopo',now(),7,'carta');
+ n:=public.copia_ripristina(c); if n<>2 then raise exception 'ripristinate % righe',n; end if;
+ if (select importo||' '||pagato_il from public.corse where id='da-a') is distinct from '13.00 2026-12-22' or (select eliminato from public.spese where id='sp1') or (select importo from public.corse where id='dopo')<>7 then raise exception 'ripristino'; end if;
+ if (select count(*) from public.copie where tipo='prima di un ripristino')<>1 then raise exception 'manca la copia prima del ripristino'; end if;
+ for n in 1..5 loop perform public.copia_adesso(); end loop; if (select count(*) from public.copie where tipo='a mano')<>3 then raise exception 'copie a mano non sfoltite'; end if;
+ begin perform public.copia_archivio(public.mio_archivio(),'a mano'); raise exception 'BUCO copia_archivio'; exception when insufficient_privilege then null; end;
+ begin delete from public.copie; raise exception 'BUCO copie'; exception when insufficient_privilege then null; end;
+ begin insert into public.dati_pubblici(chiave) values('x'); raise exception 'BUCO dati pubblici'; exception when insufficient_privilege then null; end;
+ begin perform 1 from public.scollegati; raise exception 'BUCO scollegati'; exception when insufficient_privilege then null; end;
+end $$; reset role;
+insert into public.dati_pubblici(chiave,valore) values('prova_rls','1');
+-- X non vede le copie altrui e non le ripristina
+select pg_temp.sono('cccccccc-0000-4000-8000-000000000003','c1c1c1c1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin if (select count(*) from public.copie)<>0 or (select count(*) from public.spese)<>0 then raise exception 'BUCO X copie'; end if; end $$; reset role;
+do $$ declare c bigint; begin select max(id) into c from public.copie; set local role authenticated; begin perform public.copia_ripristina(c); raise exception 'BUCO X ripristina'; exception when raise_exception then if sqlerrm like 'BUCO%' then raise; end if; end; end $$; reset role;
+-- P dal tablet scollega il suo telefono: il telefono non legge più, il tablet sì
+select pg_temp.sono('bbbbbbbb-0000-4000-8000-000000000002','b1b1b1b1-0000-4000-8000-000000000002'); set local role authenticated;
+do $$ begin if public.scollega('miei')<>1 then raise exception 'scollega miei'; end if; if (select count(*) from public.corse)=0 or (select count(*) from public.dati_pubblici where chiave='prova_rls')<>1 then raise exception 'il tablet non legge più'; end if; end $$; reset role;
+select pg_temp.sono('bbbbbbbb-0000-4000-8000-000000000002','b1b1b1b1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ declare n int; begin if (select count(*) from public.corse)<>0 or (select count(*) from public.profili)<>0 or (select count(*) from public.copie)<>0 or (select count(*) from storage.objects where bucket_id='scontrini')<>0 or (select count(*) from public.messaggi)<>0 or (select count(*) from public.dati_pubblici)<>0 or public.segno()<>'scollegato' then raise exception 'BUCO scollegato legge'; end if;
+ begin insert into public.corse(archivio,id,quando,importo,metodo) values('eeeeeeee-0000-4000-8000-000000000001','ladro',now(),1,'carta'); raise exception 'BUCO scollegato scrive'; exception when insufficient_privilege then null; end;
+ begin perform public.scollega('altro'); raise exception 'BUCO scollegato scollega'; exception when raise_exception then if sqlerrm like 'BUCO%' then raise; end if; end;
+ begin perform public.codice_nuova_password(); raise exception 'BUCO scollegato codice'; exception when raise_exception then if sqlerrm like 'BUCO%' then raise; end if; end;
+end $$; reset role;
+-- A scollega papà; X non può toccarli
+select pg_temp.sono('aaaaaaaa-0000-4000-8000-000000000001','a1a1a1a1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin if public.scollega('altro')<>1 or (select count(*) from public.corse)=0 then raise exception 'scollega altro'; end if; end $$; reset role;
+do $$ begin if (select count(*) from auth.sessions where user_id in ('aaaaaaaa-0000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000002','cccccccc-0000-4000-8000-000000000003'))<>2 then raise exception 'sessioni rimaste'; end if; perform public.copia_settimanale(); if (select count(*) from public.copie where tipo='settimanale' and archivio='eeeeeeee-0000-4000-8000-000000000001')<>1 then raise exception 'copia settimanale'; end if; end $$;
+select set_config('request.jwt.claims','',true), set_config('request.jwt.claim.sub','',true); set local role anon;
+do $$ begin if not public.scollegato('b1b1b1b1-0000-4000-8000-000000000001') or public.scollegato('a1a1a1a1-0000-4000-8000-000000000001') then raise exception 'scollegato anon'; end if;
+ begin perform 1 from public.copie; raise exception 'BUCO anon copie'; exception when insufficient_privilege then null; end; begin perform 1 from public.dati_pubblici; raise exception 'BUCO anon dati'; exception when insufficient_privilege then null; end; begin perform public.scollega('altro'); raise exception 'BUCO anon scollega'; exception when insufficient_privilege then null; end; begin perform public.copia_adesso(); raise exception 'BUCO anon copia'; exception when insufficient_privilege then null; end; end $$;
+reset role;
 select 'PROVA SUPERATA' esito;
