@@ -65,9 +65,9 @@ async function concerti() {
   for (const [pagina, luogo] of [["milano-san-siro_55", "Stadio San Siro"], ["milano-ippodromo-snai_391", "Ippodromo Snai San Siro"], ["milano-ippodromo-snai-la-maura_857", "Ippodromo La Maura"]]) for (const [d, n] of await bus(pagina)) metti(d, n, luogo);
   return Object.values(giorni).sort((a, b) => a.dal < b.dal ? -1 : 1);
 }
-// ---- secondo giro (?gruppo=eventi): teatri, palazzetti, congressi e concerti più piccoli; terzo giro (?gruppo=citta): il portale del Comune
+// ---- secondo giro (?gruppo=eventi): teatri, palazzetti, congressi e concerti più piccoli; terzo giro (?gruppo=teatri): i calendari dei singoli teatri
 const oraRoma = (d: Date) => d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-type Ev = { dal: string; al?: string; ora?: string | null; fine?: string | null; nome: string; luogo: string; che?: string; u?: string; v?: string; via?: string; nei?: string[][]; set?: (string | 0)[]; x?: 1 };
+type Ev = { dal: string; al?: string; ora?: string | null; fine?: string | null; nome: string; luogo: string; che?: string; u?: string; v?: string; via?: string; dura?: number; nei?: string[][]; set?: (string | 0)[]; x?: 1 };
 const inOrdine = (l: Ev[]) => { const oggi = giornoRoma(), visti = new Set<string>(); return l.filter((e) => { const k = e.dal + (e.ora || "") + e.nome + e.luogo; if ((e.al || e.dal) < oggi || !e.nome || visti.has(k)) return false; visti.add(k); return true; }).sort((a, b) => (a.dal + (a.ora || "")) < (b.dal + (b.ora || "")) ? -1 : 1); };
 async function scala() {
   const h = await (await prendi("https://www.teatroallascala.org/it/calendario-xs.html", 40000)).text(), out: Ev[] = [];
@@ -178,22 +178,94 @@ async function mico() {
     const al = data(+q[5], m2, +(q[3] || q[1])), dal = data(+q[5] - (m1 > m2 ? 1 : 0), m1, +q[1]); out.push({ dal, ...(al > dal ? { al } : {}), nome: pulisci(m[2]).slice(0, 90), luogo: "Allianz MiCo", che: "fiera" }); }
   if (n && !out.length || !n && !/stl-events/.test(h)) throw new Error("mico: pagina cambiata"); return inOrdine(out);
 }
-// gli spettacoli dei teatri più grandi dal portale del Comune (yesmilano.it): l'elenco dà i titoli; la scheda, letta una volta sola, il teatro, i giorni precisi di recita e il sito del teatro
-async function yes(prima: Ev[]) {
-  const oggi = giornoRoma(), base = "https://www.yesmilano.it/eventi/tutti-gli-eventi", noti = new Map((prima || []).map((e) => [e.u, e])), out = new Map<string, Ev>();
-  for (let p = 0; p < 80; p += 5) { let n = 0;
-    for (const t of await Promise.all([0, 1, 2, 3, 4].map(async (k) => (await prendi(`${base}?page=${p + k}`, 40000)).text()))) for (const b of t.split('class="event-top-event card single_slide evento"').slice(1)) {
-      n++; const c = b.slice(0, 6000), u = c.match(/href="\/eventi\/tutti-gli-eventi\/([^"?#]+)"/)?.[1], nome = pulisci(c.match(/^\s*title="([^"]*)"/)?.[1] || ""), v = pulisci((c.match(/<div\s+class="data">([\s\S]*?)<\/div>/)?.[1] || "") + " " + (c.match(/data--from">([\s\S]*?)<\/div>/)?.[1] || "")); if (u && nome && !out.has(u)) out.set(u, { u, v, nome: nome.slice(0, 150), luogo: "", dal: "" }); }
-    if (n < 60) break; }
-  if (out.size < 40) throw new Error(`yesmilano: pagina cambiata (${out.size})`);
-  const l: Ev[] = [], leggo: Ev[] = []; for (const e of out.values()) { const p = noti.get(e.u); if (p?.v === e.v) l.push(p!); else leggo.push(e); }
-  for (let i = 0; i < Math.min(leggo.length, 90); i += 6) await Promise.all(leggo.slice(i, i + 6).map(async (e) => { try {
-    const h = await (await prendi(`${base}/${e.u}`, 20000)).text(), d = [...h.matchAll(/class="caption_date">\s*(?:Dal|Al|Il)\s*<time datetime="(\d{4}-\d\d-\d\d)/g)].map((m) => m[1]), teatri = /class="category"[^>]*>\s*(?:<a[^>]*>)?\s*Teatri/.test(h); if (!d.length) return;
-    const giorni = (e.dal = d[0], e.al = d[1] || d[0], Date.parse(e.al) - Date.parse(e.dal)) / 864e5, nei = [...h.matchAll(/<li>\s*(?:Dal|From|Il|On)\s+(\d\d\/\d\d\/\d{4})(?:\s+(?:Al|To)\s+(\d\d\/\d\d\/\d{4}))?\s*<\/li>/g)].map((m) => [iso(m[1])!, iso(m[2] || m[1])!]).filter((x) => x[1] >= oggi);
-    const via = h.match(/field--name-field-acquista-online[\s\S]{0,500}?href="(https:[^"]{8,220})"/)?.[1]; e.luogo = pulisci(h.match(/field--name-field-location[^>]*>([\s\S]*?)<\/div>/)?.[1] || "").slice(0, 80) || (teatri ? "" : "Milano"); e.che = teatri ? "teatro" : /concert/i.test(e.nome) ? "concerto" : "fiera";
-    if (!e.luogo || /luoghi vari/i.test(e.luogo) || !teatri && giorni > 10 || /\bmostr[ae]\b|mercatin|da non perdere|\bvacanze\b|villagg|concerti del|spettacoli a milano|\bweekend\b/i.test(e.nome)) e.x = 1; else { if (nei.length > 1) e.nei = nei.sort((a, b) => a[0] < b[0] ? -1 : 1); if (via) e.via = via.replace(/&amp;/g, "&"); }
-    l.push(e); } catch (x) { console.error("yesmilano", e.u, String(x)); } }));
-  if (!l.length) throw new Error("yesmilano: nessuna scheda letta"); return inOrdine(l);
+// ---- terzo giro (?gruppo=teatri): i calendari ufficiali dei teatri, uno per uno. Le recite diventano una riga per spettacolo, con dentro giorni e ore: {nome, luogo, nei: [[giorno, giorno, ora], …]}
+type Recita = { g: string; ora?: string | null; nome: string; luogo: string; che?: string; via?: string; dura?: number; u?: string; v?: string };
+const MAIU = (n: string) => n.split(/(\s[-–|]\s|[.:!?]\s)/).map((p) => p.length > 5 && /[A-ZÀ-Ù]{3}/.test(p) && !/\d/.test(p) && p === p.toUpperCase() ? p.toLowerCase().replace(/(^|[\s'’(«"-])([a-zà-ù])/g, (_, a, b) => a + b.toUpperCase()).replace(/(\S\s)(Di|Del|Della|Dei|Delle|Il|La|Lo|Le|Gli|I|E|Ed|A|Al|Alla|In|Con|Per|Da|Un|Una|The|Of|And|Che|Non|Si|O|Su|Sul|Sulla)(?=\s)/g, (_, a, b) => a + b.toLowerCase()) : p).join("");
+const riunisci = (l: Recita[]) => {
+  const oggi = giornoRoma(), m = new Map<string, Ev>();
+  for (const { g, ora, nome: n, luogo, che = "teatro", via, dura, u, v } of l) {
+    const nome = MAIU(pulisci(n)).slice(0, 120); if (g < oggi || !nome || /evento privato|abbonamento|gift card/i.test(nome)) continue;
+    const k = nome.toLowerCase() + luogo, e = m.get(k) || { dal: g, al: g, nome, luogo, che, nei: [], ...(via ? { via } : {}), ...(dura ? { dura } : {}), ...(u ? { u, v } : {}) }; m.set(k, e);
+    if (!e.nei!.some((x) => x[0] === g && (x[2] || "") === (ora || ""))) e.nei!.push(ora ? [g, g, ora] : [g, g]); if (g < e.dal) e.dal = g; if (g > e.al!) e.al = g;
+  }
+  return inOrdine([...m.values()].map((e) => ({ ...e, nei: e.nei!.sort((a, b) => a[0] + (a[2] || "") < b[0] + (b[2] || "") ? -1 : 1) })));
+};
+const mesiAvanti = (n: number) => { const [a, m] = giornoRoma().split("-").map(Number); return Array.from({ length: n }, (_, i) => ({ a: a + Math.floor((m - 1 + i) / 12), m: (m - 1 + i) % 12 + 1 })); };
+const stagione = () => { const [a, m] = giornoRoma().split("-").map(Number), p = m >= 8 ? a : a - 1; return [p, p + 1]; };
+// un giorno senza l'anno: quello buono è il primo da un mese fa in avanti
+const conAnno = (m: number, g: number) => { const oggi = giornoRoma(), a = +oggi.slice(0, 4), d = data(a, m, g); return Date.parse(d) < Date.parse(oggi) - 40 * 864e5 ? data(a + 1, m, g) : d; };
+const serve = <T extends unknown[]>(l: T, n: number, chi: string) => { if (l.length < n) throw new Error(`${chi}: pagina cambiata (${l.length})`); return l; };
+async function piccolo() {
+  const out: Recita[] = [];
+  for (const { a, m } of mesiAvanti(7)) { const h = await (await prendi(`https://www.piccoloteatro.org/it/calendar?calendar_timestamp=${Date.UTC(a, m - 1, 2, 12) / 1000}`, 40000)).text();
+    for (const b of h.split('<td data-calendar-view-day="').slice(1)) { const g = b.match(/^(\d\d)" data-calendar-view-month="(\d\d)" data-calendar-view-year="(\d\d)"/); if (g) for (const r of b.split("calendar-view-day__row").slice(1)) {
+      const q = (k: string) => pulisci(r.match(new RegExp(`class="${k}-item">([\\s\\S]*?)</span>`))?.[1] || ""), sala = q("theatre"), ora = q("time").match(/\d\d:\d\d/)?.[0], via = r.match(/href="(\/it\/[^"]+)"/)?.[1]; if (/Strehler|Grassi|Studio/.test(sala)) out.push({ g: `20${g[3]}-${g[2]}-${g[1]}`, ora, nome: q("title"), luogo: "Piccolo " + sala, via: via && "https://www.piccoloteatro.org" + via }); } } }
+  return riunisci(serve(out, 5, "piccolo"));
+}
+async function parenti() {
+  const da = giornoRoma().replace(/-/g, ""), fine = giornoRoma(new Date(Date.now() + 200 * 864e5)).replace(/-/g, ""), out: Recita[] = [];
+  const h = await (await prendi(`https://teatrofrancoparenti.it/app/wp-admin/admin-ajax.php?action=api&v=snippet&api=calendario&from=${da}&to=${fine}&time=00:00:01&time_interval=from&taxonomies=&date_not_defined=true&source=calendar&hourToUrl=ii`, 60000)).text();
+  for (const b of h.split(/class="calendar-block[ "]/).slice(1)) { const g = b.match(new RegExp(`${G}\\s+(\\d{1,2})\\s+(${M})`, "i")); if (g) for (const r of b.split('class="calendar-grid-module"').slice(1)) {
+    const tipo = r.match(/Visita archivio per: ([^"]+)"/)?.[1] || "", nome = pulisci((r.match(/class="as-h5">\s*<a[^>]*>([\s\S]*?)<\/a>/)?.[1] || "").split(/<br\s*\/?>/)[0]); if (!/bagni|corsi|laborator|mostr/i.test(tipo)) out.push({ g: conAnno(mese(g[2]), +g[1]), ora: r.match(/\bh\s+(\d\d:\d\d)/)?.[1], nome, luogo: "Teatro Franco Parenti", che: /musica/i.test(tipo) ? "concerto" : "teatro" }); } }
+  return riunisci(serve(out, 5, "parenti"));
+}
+// Lirico e Nazionale hanno lo stesso calendario, scritto dentro la pagina principale
+const stage = (sito: string, luogo: string) => async () => {
+  const h = await (await prendi(sito, 40000)).text(), out: Recita[] = [];
+  for (const m of h.matchAll(/"title":"((?:[^"\\]|\\.)*)","start":"(\d{4}-\d\d-\d\d)T(\d\d:\d\d)/g)) out.push({ g: m[2], ora: m[3] < "09:00" ? null : m[3], nome: JSON.parse(`"${m[1]}"`), luogo });
+  return riunisci(serve(out, 5, luogo));
+};
+// Manzoni: il calendario dà i giorni, la scheda gli orari («Martedì – sabato: 20:45 Domenica: 15:30 Sabato 16 e 30 gennaio: 15:30 e 20:45»)
+async function manzoni(prima: Ev[]) {
+  const casa = "https://www.teatromanzoni.it/", per = new Map<string, { nome: string; giorni: Set<string> }>(), vecchi = new Map((prima || []).map((e) => [e.u, e])), out: Recita[] = []; let letti = 0;
+  for (const { a, m } of mesiAvanti(6)) { const h = await (await prendi(casa + "amministrazione/admin-ajax.php", 30000, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `action=ajax_request&m=${String(m).padStart(2, "0")}&y=${a}` })).text();
+    for (const b of h.split('class="date-event"').slice(1)) { const g = b.match(/class="day">\s*(\d{1,2})/), t = b.match(/<h3 class="title"><a href="[^"]*[?&]p=(\d+)[^"]*">([^<]*)/); if (!g || !t) continue; const x = per.get(t[1]) || { nome: t[2], giorni: new Set<string>() }; x.giorni.add(data(a, m, +g[1])); per.set(t[1], x); } }
+  serve([...per], 2, "manzoni"); const oggi = giornoRoma(), fresco = giornoRoma(new Date(Date.now() - 10 * 864e5)), T = "(?:ore\\s*)?(\\d{1,2})[.:](\\d\\d)(?:\\s+e\\s+(?:ore\\s*)?(\\d{1,2})[.:](\\d\\d))?";
+  for (const [u, { nome, giorni }] of [...per].sort((a, b) => [...a[1].giorni][0] < [...b[1].giorni][0] ? -1 : 1)) {
+    const base = { nome, luogo: "Teatro Manzoni", via: casa + "?p=" + u, u }, p = vecchi.get(u);
+    if (p?.v && p.v >= fresco && [...giorni].every((g) => g < oggi || p.nei?.some((x) => x[0] === g))) { for (const x of p.nei!) out.push({ ...base, v: p.v, g: x[0], ora: x[2] }); continue; }
+    const sett_: string[][] = [[], [], [], [], [], [], []], quel: Record<string, string[]> = {}; let v = "";
+    if (letti++ < 14) try { const t = pulisci((await (await prendi(base.via, 20000)).text()).replace(/<(script|style)[\s\S]*?<\/\1>/g, " ")), x = t.slice(0, Math.max(0, t.search(/\d,\d\d\s*\+/))); v = oggi;
+      for (const m of x.matchAll(new RegExp(`(${G}(?:\\s*(?:,|\\be\\b|–|-|\\ba\\b)\\s*${G})*)\\s*:\\s*${T}`, "gi"))) { const gg = [...m[1].matchAll(new RegExp(G, "gi"))].map((q) => sg(q[0])), ore = [hm(m[2], m[3]), ...(m[4] ? [hm(m[4], m[5])] : [])]; if (gg.length === 2 && /–|-|\ba\b/.test(m[1])) for (let k = gg[0];; k = (k + 1) % 7) { sett_[k] = ore; if (k === gg[1]) break; } else for (const k of gg) sett_[k] = ore; }
+      for (const m of x.matchAll(new RegExp(`((?:(?:${G}\\s+)?\\d{1,2}(?:\\s*(?:,|e)\\s*\\d{1,2})*\\s+${M}(?:\\s*,\\s*)?)+)\\s*:\\s*${T}`, "gi"))) for (const q of m[1].matchAll(new RegExp(`((?:\\d{1,2}(?:\\s*(?:,|e)\\s*)?)+)\\s+(${M})`, "gi"))) for (const g of q[1].match(/\d{1,2}/g)!) quel[conAnno(mese(q[2]), +g)] = [hm(m[2], m[3]), ...(m[4] ? [hm(m[4], m[5])] : [])];
+    } catch (e) { console.error("manzoni", u, String(e)); }
+    for (const g of giorni) { const ore = quel[g] || sett_[sett(g)]; if (ore.length) for (const ora of ore) out.push({ ...base, v, g, ora }); else out.push({ ...base, v, g }); }
+  }
+  return riunisci(out);
+}
+// Elfo Puccini: la scheda di ogni spettacolo ha le recite e anche quanto dura
+async function elfo(prima: Ev[]) {
+  const [a, b] = stagione(), casa = "https://www.elfo.org", fresco = giornoRoma(new Date(Date.now() - 7 * 864e5)), oggi = giornoRoma(), h = await (await prendi(`${casa}/rassegne/stagione-teatrale-${a}-${b}.htm`, 30000)).text(), vecchi = new Map((prima || []).map((e) => [e.u, e]));
+  const via = serve([...new Set([...h.matchAll(/href="[^"]*?(\/spettacoli\/\d{4}-\d{4}\/[^"]+\.htm)"/g)].map((m) => m[1]))], 5, "elfo"), out: Ev[] = [], leggo: string[] = [];
+  for (const u of via) { const p = vecchi.get(u); if (p?.v && p.v >= fresco) out.push(p); else leggo.push(u); }
+  for (let i = 0; i < Math.min(leggo.length, 30); i += 5) await Promise.all(leggo.slice(i, i + 5).map(async (u) => { try {
+    const t = await (await prendi(casa + u, 20000)).text(), nome = pulisci(t.match(/<h1 class="Titolo">([\s\S]*?)<\/h1>/)?.[1] || ""), d = pulisci(t.match(/durata:?([^<]{3,60})/i)?.[1] || ""), dura = (+(d.match(/(\d)\s*(?:or[ae]|h)/i)?.[1] || 0) * 60 + +(d.match(/(\d{1,3})\s*(?:min|['’′])/i)?.[1] || 0)) + (/(più|\+|e)\s+(?:un\s+)?intervallo/i.test(d) ? 15 : 0), l: Recita[] = [];
+    for (const m of t.matchAll(new RegExp(`class="Giorno">\\s*${G}\\s+(\\d{1,2})\\s+(${M})\\s*</span>\\s*<span class="Orario">\\s*(?:Ore\\s*)?(\\d{1,2}):(\\d\\d)?`, "gi"))) l.push({ g: data(mese(m[2]) >= 8 ? a : b, mese(m[2]), +m[1]), ora: m[4] ? hm(m[3], m[4]) : null, nome, luogo: "Teatro Elfo Puccini", via: casa + u, dura: dura >= 40 && dura <= 330 ? dura : undefined, u, v: oggi });
+    const e = riunisci(l)[0]; out.push(e || { u, v: oggi, x: 1, dal: "", nome: "", luogo: "" }); } catch (x) { console.error("elfo", u, String(x)); } }));
+  serve(out, 1, "elfo"); return [...inOrdine(out.filter((e) => !e.x)), ...out.filter((e) => e.x)];
+}
+async function dalverme() {
+  const out: Recita[] = [];
+  for (let p = 1; p <= 8; p++) { const h = await (await prendi(`https://www.ipomeriggi.it/cartellone/?date-range=0&primary=1&secondary=1&genere=0&event-page=${p}`, 40000)).text(), l = h.split('class="events-day"').slice(1); if (!l.length) break;
+    for (const b of l) { const g = pulisci(b.slice(b.indexOf(">") + 1, b.indexOf("events-in-a-day-list"))).match(/(\d{1,2}) \S+ ([a-z]{3}) (\d{4})/); if (g) for (const r of b.split('class="event-in-day-item"').slice(1)) { const t = pulisci(r.match(/<h3[^>]*>([\s\S]*?)<\/h3>/)?.[1] || ""); if (!/scuole|anteprima/i.test(r.slice(0, r.lastIndexOf("</h5>")))) out.push({ g: data(+g[3], MESI.indexOf(g[2]) + 1, +g[1]), ora: r.match(/Ore (\d\d:\d\d)/)?.[1], nome: t.replace(/([a-zà-ù])(Orchestra)/, "$1, $2"), luogo: "Teatro Dal Verme", che: "concerto" }); } } }
+  return riunisci(serve(out, 3, "dal verme"));
+}
+async function repower() {
+  const [a, b] = stagione(), h = await (await prendi(`https://www.teatrorepower.com/stagione${a}${b}`, 40000)).text(), out: Ev[] = [];
+  for (const m of h.matchAll(/data-component="ContentRichTextModule"[^>]*>([\s\S]{0,900}?)<\/p>/g)) { const t = pulisci(m[1]), d = t.match(new RegExp(`^(\\d{1,2})(?:\\s*[-–e]\\s*(\\d{1,2}))?(?:\\s+(${M}))(?:\\s*[-–]\\s*(\\d{1,2})\\s+(${M}))?\\s+(\\d{4})`, "i")); if (!d) continue;
+    const s = [...m[1].matchAll(/<strong[^>]*>([\s\S]*?)<\/strong>/g)].map((x) => pulisci(x[1]).replace(/\s*\*$/, "")).filter((x) => x && !/^\d/.test(x)), al = data(+d[6], mese(d[5] || d[3]), +(d[4] || d[2] || d[1])), dal = data(+d[6] - (d[5] && mese(d[3]) > mese(d[5]) ? 1 : 0), mese(d[3]), +d[1]), nome = MAIU(s.find((x) => /[A-Z]{4}/.test(x)) || s[0] || "").slice(0, 120); if (nome && Date.parse(al) - Date.parse(dal) < 15 * 864e5) out.push({ dal, ...(al > dal ? { al } : {}), nome, luogo: "Teatro Repower", che: "teatro" }); }
+  return inOrdine(serve(out, 3, "repower"));
+}
+async function bluenote() {
+  const out: Recita[] = [];
+  for (const { a, m } of mesiAvanti(6)) { const h = await (await prendi(`https://bluenotemilano.com/category/show/?anno=${a}&mese=${String(m).padStart(2, "0")}`, 30000)).text(); for (const b of h.split("<article").slice(1)) for (const d of b.matchAll(/>\s*(?:lun|mar|mer|gio|ven|sab|dom)[a-z]*\s+(\d{1,2})\s+([a-z]{3})[a-z]*\s*</gi)) if (MESI.includes(d[2].toLowerCase())) out.push({ g: conAnno(MESI.indexOf(d[2].toLowerCase()) + 1, +d[1]), nome: pulisci(b.match(/<h3[^>]*>([\s\S]*?)<\/h3>/)?.[1] || ""), luogo: "Blue Note", che: "concerto", via: b.match(/https:\/\/bluenotemilano\.com\/show\/[^"]+/)?.[0] }); }
+  return riunisci(serve(out, 3, "blue note"));
+}
+async function menotti() {
+  const h = await (await prendi("https://www.teatromenotti.org/in-scena/tutti-gli-spettacoli.aspx", 30000)).text(), out: Ev[] = [];
+  for (const b of h.split('class="single-event"').slice(1)) { const t = pulisci(b), d = t.match(/(\d\d)\.(\d\d)\.(\d{4})(?:\s*al\s*(\d\d)\.(\d\d)\.(\d{4}))?/), nome = pulisci(b.match(/class="subtitle">\s*<a[^>]*>([\s\S]*?)<\/a>/)?.[1] || b.match(/class="title">\s*<a[^>]*>([\s\S]*?)<\/a>/)?.[1] || ""), via = b.match(/href="(\/evento\/[^"]+)"/)?.[1], ora = nome.match(/\bore (\d{1,2})[.:](\d\d)/); if (!d || !nome) continue;
+    const dal = `${d[3]}-${d[2]}-${d[1]}`, al = d[4] ? `${d[6]}-${d[5]}-${d[4]}` : dal; out.push({ dal, ...(al > dal ? { al } : {}), ...(ora ? { ora: hm(ora[1], ora[2]) } : {}), nome: MAIU(nome.replace(/\s*-?\s*ore \d.*$/, "")).slice(0, 120), luogo: "Teatro Menotti", che: "teatro", ...(via ? { via: "https://www.teatromenotti.org" + via } : {}) }); }
+  return inOrdine(serve(out, 3, "menotti"));
 }
 // benzina self nell'area di Milano (Ministero delle Imprese, prezzi comunicati dai gestori)
 async function benzina() {
@@ -235,7 +307,7 @@ async function segna(chiave: string, fai: () => Promise<any>, prima: any) {
   catch (e) { const m = String((e as Error)?.message || e).slice(0, 200); console.error(chiave, m); await db.from("dati_pubblici").upsert({ chiave, ...(prima ? {} : { valore: null }), controllato: ora, falliti: (prima?.falliti || 0) + 1, errore: m }); return "NO: " + m; }
 }
 Deno.serve(async (req) => {
-  const gruppo = new URL(req.url).searchParams.get("gruppo") || "", eventi = gruppo === "eventi", guardia = eventi ? "giro-eventi" : gruppo === "citta" ? "giro-citta" : "giro";
+  const gruppo = new URL(req.url).searchParams.get("gruppo") || "", eventi = gruppo === "eventi", guardia = eventi ? "giro-eventi" : gruppo === "teatri" ? "giro-teatri" : "giro";
   const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
   const { data, error } = await db.from("dati_pubblici").select("chiave,aggiornato,controllato,falliti"); if (error) return J({ errore: error.message }, 500);
   const p = Object.fromEntries(data.map((r) => [r.chiave, r])), eta = (k: string, c: "aggiornato" | "controllato" = "aggiornato") => p[k]?.[c] ? (Date.now() - Date.parse(p[k][c])) / 36e5 : 1e9;
@@ -244,7 +316,10 @@ Deno.serve(async (req) => {
   await db.from("dati_pubblici").upsert({ chiave: guardia, controllato: new Date().toISOString(), aggiornato: new Date().toISOString(), falliti: 0 });
   const esiti: Record<string, unknown> = {}, fai = async (k: string, f: () => Promise<unknown>) => { esiti[k] = await segna(k, f, p[k]); };
   const letti = async (k: string) => (await db.from("dati_pubblici").select("valore").eq("chiave", k).maybeSingle()).data?.valore || [];
-  if (gruppo === "citta") { const v = await letti("yes"); await fai("yes", () => yes(v)); return J(esiti); }
+  if (gruppo === "teatri") {
+    const [m, e] = await Promise.all([letti("manzoni"), letti("elfo")]);
+    await Promise.all([fai("piccolo", piccolo), fai("parenti", parenti), fai("lirico", stage("https://teatroliricogiorgiogaber.it/", "Teatro Lirico Giorgio Gaber")), fai("nazionale", stage("https://teatronazionale.it/", "Teatro Nazionale")), fai("manzoni", () => manzoni(m)), fai("elfo", () => elfo(e)), fai("dalverme", dalverme), fai("repower", repower), fai("bluenote", bluenote), fai("menotti", menotti)]); return J(esiti);
+  }
   if (eventi) {
     const v = await letti("altri"); await fai("scala", scala); await fai("arcimboldi", arcimboldi); await fai("sport", sport); await fai("mico", mico); await fai("altri", () => altri(v));
     return J(esiti);
