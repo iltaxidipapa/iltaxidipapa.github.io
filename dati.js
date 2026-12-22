@@ -3,8 +3,8 @@
 const SB_URL='https://jdswnrlwwhccaprgiutj.supabase.co', SB_KEY='sb_publishable_KWzIo5a3H7RZccitbKnG_Q_pD5aG1Tc', DOMINIO='@iltaxidipapa.github.io';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'bs-sessione'}});
 const COLONNE={
-  corse:{quando:null,importo:0,metodo:'contanti',nota:null,giornata:null},
-  rifornimenti:{quando:null,importo:0,litri:null,km:null,pieno:true,nota:null},
+  corse:{quando:null,importo:0,metodo:'contanti',nota:null,giornata:null,foto:null},
+  rifornimenti:{quando:null,importo:0,litri:null,km:null,pieno:true,nota:null,foto:null},
   km_giorni:{giorno:null,mattina:null,sera:null,nota:null},
   note:{giorno:null,ora:null,testo:'',fatto:false},
   luoghi:{nome:'',tipo:'Altro',lat:0,lng:0,indirizzo:null,nota:null},
@@ -23,15 +23,23 @@ const Banca={
   async svuota(){ const d=await this.apri(); return new Promise(ok=>{ const t=d.transaction('kv','readwrite'); t.objectStore('kv').clear(); t.oncomplete=()=>ok(); }); }
 };
 const Dati={
-  utente:null, t:{}, coda:{}, cursore:{}, messaggi:[], stato:'ok', errore:'', alCambio:()=>{}, _giro:null,
+  utente:null, t:{}, coda:{}, codaFoto:{}, cursore:{}, messaggi:[], stato:'ok', errore:'', alCambio:()=>{}, _giro:null,
   async apri(u){
     this.utente=u; const p=u.uid+':';
     for(const t of TABELLE) this.t[t]=(await Banca.leggi(p+t))||{};
-    this.coda=(await Banca.leggi(p+'coda'))||{}; this.cursore=(await Banca.leggi(p+'cursore'))||{}; this.messaggi=(await Banca.leggi(p+'messaggi'))||[];
+    this.coda=(await Banca.leggi(p+'coda'))||{}; this.cursore=(await Banca.leggi(p+'cursore'))||{}; this.codaFoto=(await Banca.leggi(p+'codafoto'))||{}; this.messaggi=(await Banca.leggi(p+'messaggi'))||[];
   },
   righe(t){ return Object.values(this.t[t]||{}).filter(r=>!r.eliminato); },
   una(t,id){ const r=(this.t[t]||{})[id]; return r&&!r.eliminato?r:null; },
-  inCoda(){ return Object.keys(this.coda).length; },
+  inCoda(){ return Object.keys(this.coda).length+Object.values(this.codaFoto).filter(x=>x==='su').length; },
+  // foto: restano sul telefono finché non sono arrivate nell'archivio
+  async fotoMetti(blob){ const n=Date.now().toString(36)+'-'+crypto.randomUUID().slice(0,8)+'.jpg', p=this.utente.uid+':'; this.codaFoto[n]='su'; await Banca.scrivi({[p+'foto:'+n]:blob,[p+'codafoto']:this.codaFoto}); return n; },
+  async fotoTogli(n){ const p=this.utente.uid+':', mai=this.codaFoto[n]==='su'; if(mai) delete this.codaFoto[n]; else this.codaFoto[n]='via'; await Banca.scrivi({[p+'foto:'+n]:null,[p+'codafoto']:this.codaFoto}); },
+  async fotoLeggi(n){ const b=await Banca.leggi(this.utente.uid+':foto:'+n); if(b) return b; if(!navigator.onLine) return null; try{ const {data,error}=await sb.storage.from('scontrini').download(this.utente.uid+'/'+n); return error?null:data; }catch{ return null; } },
+  async _foto(p){ for(const [n,che] of Object.entries(this.codaFoto)){ const via=this.utente.uid+'/'+n, arch=sb.storage.from('scontrini');
+      if(che==='su'){ const b=await Banca.leggi(p+'foto:'+n); if(b){ const {error}=await arch.upload(via,b,{contentType:'image/jpeg',upsert:true}); if(error) throw error; } }
+      else{ const {error}=await arch.remove([via]); if(error) throw error; }
+      if(this.codaFoto[n]===che){ delete this.codaFoto[n]; await Banca.scrivi({[p+'foto:'+n]:null,[p+'codafoto']:this.codaFoto}); } } },
   async salva(t,dati){
     const id=dati.id||(Date.now().toString(36)+'-'+crypto.randomUUID().slice(0,13)), prima=this.t[t][id], r={...COLONNE[t],...(prima||{}),...dati,id};
     if(!('eliminato' in dati)) r.eliminato=false;
@@ -73,6 +81,7 @@ const Dati={
       }
       const {data:m,error:em}=await sb.from('messaggi').select('*').order('creato_il'); if(em) throw em;
       if(JSON.stringify(m)!==JSON.stringify(this.messaggi)){ this.messaggi=m; cambiato=true; await Banca.scrivi({[p+'messaggi']:m}); }
+      await this._foto(p);
       this.stato=this.errore?'errore':'ok';
     }catch(e){ console.warn('sincronizzazione',e); this.stato=navigator.onLine?'errore':'offline'; }
     this.alCambio(!cambiato);
