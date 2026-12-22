@@ -191,3 +191,29 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--testo);box-shadow:inset 0 0
 .basso .traduci{padding:.28rem .5rem .16rem;min-height:0;gap:0}.basso .traduci svg.i{width:1.25rem;height:1.25rem}
 .basso .adesso{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .ingresso .scelta{position:relative;display:flex;align-items:center;gap:.7rem;min-height:3rem;padding:.35rem .7rem;margin-bottom:.6rem;background:var(--foglio);border-radius:.35rem;font-weight:700;line-height:1.2}.scelta input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0}.scelta .casella{flex:none}.scelta .casella svg{visibility:hidden}.scelta input:checked+.casella{background:var(--verde);border-color:var(--verde);color:#fff}.scelta input:checked+.casella svg{visibility:visible}.scelta input:focus-visible+.casella{outline:3px solid var(--giallo);outline-offset:2px}
+
+/* il tempo sullo sfondo: prima i colori del cielo, poi quello che si muove */
+:root{--goccia:#4a7391;--vetro:rgb(255 255 255/.42);--nube:#fff;--nube2:#dfe9ef;--bruma:255 255 255}
+:root[data-tema=scuro]{--goccia:#8fb4cf;--vetro:rgb(150 185 210/.3);--nube:#2b3f54;--nube2:#1f3043;--bruma:150 165 178}
+:root[data-cielo=sole]{--cielo1:#62aee6;--cielo2:#dceffa}:root[data-cielo=nuvole]{--cielo1:#a3b4c0;--cielo2:#dde5e9;--milano:#a5b5bf;--nube:#d3dde3;--nube2:#bccad3}
+:root[data-cielo^=pioggia],:root[data-cielo^=temporale]{--cielo1:#90a2af;--cielo2:#ced9df;--milano:#93a5b0;--nube:#b3c1ca;--nube2:#9fb0bb;--asf:#4a5157;--terra:#cfd8d2;--ter2:#bfcbc3}
+:root[data-cielo=neve]{--cielo1:#98a9b5;--cielo2:#cdd8de;--milano:#94a6b1;--nube:#bcc9d1;--nube2:#a9b8c2;--terra:#f1f5f7;--ter2:#e2e9ed;--prato:#e8eef1}
+:root[data-cielo=nebbia]{--cielo1:#b4bfc5;--cielo2:#dde3e5;--milano:#c6cfd4}
+:root[data-tema=scuro][data-cielo=sole]{--cielo1:#050d18;--cielo2:#1d3550}:root[data-tema=scuro][data-cielo=nuvole]{--cielo1:#0d161f;--cielo2:#2a3946;--milano:#141f29;--nube:#22313f;--nube2:#1a2733}
+:root[data-tema=scuro][data-cielo^=pioggia],:root[data-tema=scuro][data-cielo^=temporale]{--cielo1:#0a1118;--cielo2:#26333e;--milano:#121b23;--nube:#1e2b37;--nube2:#17222c;--asf:#20272c;--terra:#10181d;--ter2:#0c1317}
+:root[data-tema=scuro][data-cielo=neve]{--cielo1:#121b25;--cielo2:#33424f;--milano:#1a2631;--nube:#273644;--nube2:#1f2c38;--terra:#26313a;--ter2:#1e2830;--prato:#2c3841}
+:root[data-tema=scuro][data-cielo=nebbia]{--cielo1:#161e26;--cielo2:#38434c;--milano:#28333c}
+:root[data-cielo]:not([data-cielo=""],[data-cielo=sole],[data-cielo=misto]) .stelle{display:none}:root[data-tema=scuro] .giorno{display:none}
+.tempo{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.tempo>*{position:absolute;display:block}.tempo>.buio{display:none}:root[data-tema=scuro] .tempo>.buio{display:block}
+.scena>.tempo{z-index:0}.corsia>.tempo{height:min(100%,50rem);-webkit-mask:linear-gradient(#000 80%,transparent);mask:linear-gradient(#000 80%,transparent)}main[data-p=dove]>.tempo{position:fixed}
+.astro{width:7rem;height:7rem;right:5.2rem;top:-.9rem}.astro.buio{width:5.6rem;height:5.6rem;right:5.6rem;top:-.4rem}.nube{height:4.6rem;overflow:visible;opacity:.88}.goccia{overflow:visible}
+.cade{left:0;top:-540px;width:calc(100% + 90px);height:calc(100% + 540px)}.cade.lenta{opacity:.75}.cade.fiocchi{top:-260px;width:100%;height:calc(100% + 260px)}
+.banco{left:-60%;width:220%;height:9rem;top:30%;background:radial-gradient(closest-side,rgb(var(--bruma)/.8),rgb(var(--bruma)/0)) 0 0/50% 100%}.banco.due{top:auto;bottom:-3.2rem;height:10rem;background-size:33.4% 100%}.banco.tre{top:-3rem;height:8rem;opacity:.6}.terra .banco{height:16rem;top:-3rem}.terra .banco.due{top:12rem;bottom:auto;opacity:.75}:root[data-tema=scuro] .banco{opacity:.42}
+.lampo{inset:0;background:#fff;opacity:0}
+@media(prefers-reduced-motion:no-preference){.cade{animation:cade .95s linear infinite;will-change:transform}.cade.lenta{animation-duration:1.5s}.cade.fiocchi{animation:fiocca 9s linear infinite}.cade.fiocchi.lenta{animation-duration:15s}.nube{animation:passa 60s ease-in-out infinite alternate}.raggi{animation:gira 90s linear infinite}.banco{animation:passa2 48s ease-in-out infinite alternate}.banco.due{animation-duration:34s;animation-direction:alternate-reverse}.scivola{animation:scivola 11s ease-in infinite}.lampo{animation:lampo 13s linear infinite}
+@keyframes cade{to{transform:translate3d(-90px,540px,0)}}@keyframes fiocca{to{transform:translate3d(0,260px,0)}}@keyframes passa{from{transform:translateX(-1.6rem)}to{transform:translateX(2.4rem)}}@keyframes passa2{from{transform:translateX(-12%)}to{transform:translateX(12%)}}@keyframes gira{to{transform:rotate(360deg)}}@keyframes scivola{0%,55%{transform:none;opacity:1}92%{transform:translateY(7rem);opacity:.7}96%{transform:translateY(8rem);opacity:0}97%{transform:none;opacity:0}100%{opacity:1}}@keyframes lampo{0%,96%{opacity:0}97%{opacity:.3}98%{opacity:.05}98.6%{opacity:.22}100%{opacity:0}}}
+.astro{width:6.2rem;height:6.2rem;right:4.1rem;top:-.7rem}.astro.buio{width:4.8rem;height:4.8rem;right:3.6rem;top:-.55rem}
+.banco.due{bottom:0;height:8rem}.scena .banco{top:0;height:100%}.scena .banco.due{display:none}.corsia .banco{top:calc(var(--r)*2.8);height:14rem}.corsia .banco.due{top:15rem;height:15rem}
+.cade.fiocchi{opacity:.6}.terra .cade{opacity:.6}.terra .cade.lenta{opacity:.45}.scena .cade.fiocchi,.corsia .cade.fiocchi{opacity:.8}:root[data-tema=scuro] .corsia .cade.fiocchi{opacity:.45}
+:root[data-testo=massimo] .astro.buio{top:.6rem}
+@media(min-width:900px){.giornata{overflow-x:clip}.corsia>.tempo{right:auto;width:calc(100vw - 14rem)}}
