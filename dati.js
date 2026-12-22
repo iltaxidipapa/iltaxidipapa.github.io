@@ -1,7 +1,15 @@
 // Dati: prima sul telefono, poi sincronizzati con Supabase (funziona anche in galleria)
 'use strict';
 const SB_URL='https://jdswnrlwwhccaprgiutj.supabase.co', SB_KEY='sb_publishable_KWzIo5a3H7RZccitbKnG_Q_pD5aG1Tc', DOMINIO='@iltaxidipapa.github.io';
-const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'bs-sessione'}});
+// «Rimani connesso»: acceso, l'accesso resta sul dispositivo; spento, dura finché l'app è aperta
+const Cassetto={
+  resta(){ return localStorage.getItem('bs-resta')!=='no'; },
+  scegli(si){ this.removeItem('bs-sessione'); this.removeItem('bs-utente'); if(si) localStorage.removeItem('bs-resta'); else localStorage.setItem('bs-resta','no'); },
+  getItem(k){ return sessionStorage.getItem(k)??localStorage.getItem(k); },
+  setItem(k,v){ if(this.resta()) localStorage.setItem(k,v); else{ localStorage.removeItem(k); sessionStorage.setItem(k,v); } },
+  removeItem(k){ sessionStorage.removeItem(k); localStorage.removeItem(k); }
+};
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'bs-sessione',storage:Cassetto}});
 const COLONNE={
   corse:{quando:null,importo:0,metodo:'contanti',nota:null,giornata:null,foto:null,pagato_il:null},
   rifornimenti:{quando:null,importo:0,litri:null,km:null,pieno:true,nota:null,foto:null},
@@ -103,12 +111,12 @@ const Dati={
   setMio(o){ const id='asp-'+this.utente.uid; return this.salva('impostazioni',{id,valori:{...((this.una('impostazioni',id)||{}).valori||{}),...o}}); },
   // chi sono, qual è l'archivio in comune e chi è l'altra persona
   async profilo(u){ const {data,error}=await sb.from('profili').select('user_id,username,nome,ruolo,archivio'); if(error) throw error; const io=data.find(p=>p.user_id===u.uid), altro=data.find(p=>p.user_id!==u.uid); if(!io) throw new Error('profilo mancante');
-    Object.assign(u,{username:io.username,nome:io.nome,ruolo:io.ruolo,archivio:io.archivio,altro:altro?altro.nome:null}); localStorage.setItem('bs-utente',JSON.stringify(u)); return u; },
+    Object.assign(u,{username:io.username,nome:io.nome,ruolo:io.ruolo,archivio:io.archivio,altro:altro?altro.nome:null}); Cassetto.setItem('bs-utente',JSON.stringify(u)); if(Cassetto.resta()) localStorage.removeItem('bs-temp'); else localStorage.setItem('bs-temp',u.uid); return u; },
   // ogni pochi secondi una domanda leggerissima: l'altro ha segnato qualcosa? Solo se sì si scaricano i dati
   segno:null,
   // dispositivo scollegato da lontano (telefono perso): si cancella tutto quello che c'è qui sopra
   async scollegato(){ const s=localStorage.getItem('bs-sess'); if(!s||!navigator.onLine) return false; try{ const {data,error}=await sb.rpc('scollegato',{s}); if(!error&&data===true){ await this.fuori(); return true; } }catch{} return false; },
-  async fuori(){ if(this._fuori) return; this._fuori=true; this.utente=null; localStorage.clear(); await Accesso.esci().catch(()=>{}); localStorage.clear(); this._fuori=false; this.alFuori(); },
+  async fuori(){ if(this._fuori) return; this._fuori=true; this.utente=null; localStorage.clear(); sessionStorage.clear(); await Accesso.esci().catch(()=>{}); localStorage.clear(); sessionStorage.clear(); this._fuori=false; this.alFuori(); },
   async leggiSegno(){ const {data,error}=await sb.rpc('segno'); return error?null:data; },
   async guarda(){ if(this._giro||!this.utente?.archivio||!navigator.onLine) return; try{ const s=await this.leggiSegno(); if(s==='scollegato') return await this.fuori(); if(s!==null&&s!==this.segno) await this.sincronizza(); }catch{} }
 };
@@ -123,6 +131,10 @@ const Accesso={
     let r,j; try{ r=await fetch(SB_URL+'/functions/v1/accesso',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({codice,username,password})}); j=await r.json(); }catch{ throw new Error('Non riesco a collegarmi. Controlla la rete e riprova.'); }
     if(!r.ok) throw new Error(j.errore||'Attivazione non riuscita'); return j.username;
   },
-  salvato(){ try{ return JSON.parse(localStorage.getItem('bs-utente')); }catch{ return null; } },
-  async esci(){ localStorage.removeItem('bs-utente'); await sb.auth.signOut({scope:'local'}); await Banca.svuota(); }
+  salvato(){ try{ return JSON.parse(Cassetto.getItem('bs-utente')); }catch{ return null; } },
+  // app riaperta dopo un accesso «solo per adesso»: via anche i dati, a meno che ci sia ancora qualcosa da inviare (parte al prossimo accesso)
+  async riordina(){ const u=localStorage.getItem('bs-temp'); if(!u||this.salvato()) return; const q=await Banca.leggi(u+':coda').catch(()=>null); if(q&&Object.keys(q).length) return; await Banca.svuota(); localStorage.removeItem('bs-temp'); },
+  // il nome utente lo ricorda l'app; la password la custodisce il telefono (Google o Apple), mai l'app
+  ricorda(si,u,password){ if(!si) return localStorage.removeItem('bs-nome'); localStorage.setItem('bs-nome',u); try{ if(password&&window.PasswordCredential) navigator.credentials.store(new PasswordCredential({id:u,password,name:'Il taxi di Papà'})).catch(()=>{}); }catch{} },
+  async esci(){ Cassetto.removeItem('bs-utente'); localStorage.removeItem('bs-temp'); await sb.auth.signOut({scope:'local'}); await Banca.svuota(); }
 };
