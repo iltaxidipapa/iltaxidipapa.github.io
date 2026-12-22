@@ -24,7 +24,7 @@ const Dove={
   dati:null, inCorso:null, errore:false, pos:null, finestra:45,
   async carica(forza){
     if(this.inCorso) return this.inCorso;
-    if(!forza&&this.dati&&Date.now()-new Date(this.dati.quando)<120000) return;
+    if(!forza&&this.dati&&Date.now()-new Date(this.dati.quando)<85000) return;
     this.inCorso=(async()=>{ try{ const r=await fetch(SB_URL+'/functions/v1/arrivi',{signal:AbortSignal.timeout(30000)}); if(!r.ok) throw 0; const j=await r.json(); if(!j.stazioni) throw 0; this.dati=j; this.errore=false; }catch{ this.errore=true; } this.inCorso=null; })();
     return this.inCorso;
   },
@@ -46,11 +46,11 @@ const Dove={
         ok=this.dati.radar.ok;
         arrivi=(this.dati.radar.v[id]||[]).map(v=>({min:Math.round(v.min-eta),da:v.da||'Provenienza non nota',det:v.volo,forse:!v.certo,persone:v.posti*.82,taxi:v.posti*.82*L.quota}));
       }
-      arrivi=arrivi.map(a=>({...a,fuori:a.min+L.uscita})).sort((a,b)=>a.fuori-b.fuori);
-      const vicini=arrivi.filter(a=>!a.canc&&a.fuori>=-8&&a.fuori<=this.finestra), som=k=>vicini.reduce((s,a)=>s+a[k],0);
+      arrivi=arrivi.map(a=>{ const fuori=a.min+L.uscita; return {...a,fuori,taxi:Math.round(a.taxi),conta:!a.canc&&fuori>=-8&&fuori<=this.finestra}; }).sort((a,b)=>a.fuori-b.fuori);
+      const vicini=arrivi.filter(a=>a.conta), som=k=>vicini.reduce((s,a)=>s+a[k],0);
       // momento migliore: i 15 minuti con più persone in uscita
       let picco=null,mx=0; for(const a of vicini){ const v=vicini.filter(b=>b.fuori>=a.fuori&&b.fuori<a.fuori+15).reduce((s,b)=>s+b.taxi,0); if(v>mx+.01){mx=v;picco=a.fuori;} }
-      out.push({id,...L,ok,arrivi:arrivi.filter(a=>a.min>=-10).sort((a,b)=>a.min-b.min),n:vicini.length,persone:som('persone'),taxi:som('taxi'),picco,km:this.dist(L)});
+      out.push({id,...L,ok,arrivi:arrivi.filter(a=>a.conta||a.min>=(a.canc?-10:0)).sort((a,b)=>a.min-b.min),n:vicini.length,persone:som('persone'),taxi:som('taxi'),picco,km:this.dist(L)});
     }
     // a parità di richiesta conviene il posto vicino
     const punti=x=>x.ok?x.taxi*(x.km==null?1:1/(1+x.km*1.3/18)):-1;

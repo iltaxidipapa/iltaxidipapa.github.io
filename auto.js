@@ -1,24 +1,48 @@
-// L'auto di papà: foto reale (Wikimedia Commons) ritagliata e messa in una scena al neon
+// L'auto di papà: bozzetto a linee, ricavato da una foto di Alexander-93 (Wikimedia Commons, CC BY-SA 4.0)
 'use strict';
-const FOTO_AUTO='https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/2023_Toyota_Corolla_Touring_Sports_Hybrid_%28E210%29_IMG_7679.jpg/1280px-2023_Toyota_Corolla_Touring_Sports_Hybrid_%28E210%29_IMG_7679.jpg';
-const SAGOMA='128,66 160,60 240,57 330,56 440,55 490,57 520,66 545,82 590,108 640,145 690,185 718,207 770,232 815,262 848,288 868,298 876,318 879,345 893,368 897,390 893,420 896,445 901,485 890,503 868,513 850,515 830,530 780,543 700,555 620,562 575,560 555,556 530,569 490,571 440,569 380,560 345,548 338,575 318,584 290,580 268,560 252,520 244,482 200,455 150,420 98,385 95,400 78,409 58,400 44,370 36,310 32,265 36,225 42,180 52,152 75,128 95,98 115,78';
+const BOZZA=(()=>{
+  // curva morbida che passa per i punti
+  const K=(s,chiusa)=>{ const p=s.split(' ').map(q=>q.split(',').map(Number)), n=p.length, g=i=>chiusa?p[(i+n)%n]:p[Math.max(0,Math.min(n-1,i))], r=v=>Math.round(v*10)/10; let d=`M${p[0]}`; for(let i=0;i<(chiusa?n:n-1);i++){ const [a,b,c,e]=[g(i-1),g(i),g(i+1),g(i+2)]; d+=`C${r(b[0]+(c[0]-a[0])/6)} ${r(b[1]+(c[1]-a[1])/6)} ${r(c[0]-(e[0]-b[0])/6)} ${r(c[1]-(e[1]-b[1])/6)} ${c[0]} ${c[1]}`; } return d+(chiusa?'Z':''); };
+  const R=s=>'M'+s.split(' ').join('L');
+  const E=(x,y,a,b)=>`M${x-a} ${y}a${a} ${b} 0 1 0 ${2*a} 0a${a} ${b} 0 1 0 ${-2*a} 0`;
+  const razze=(x,y,a,b)=>{ let d=''; for(let i=0;i<10;i++){ const t=i*Math.PI/5+.2; for(const o of [-.1,.1]) d+=`M${(x+a*.2*Math.cos(t+o*2)).toFixed(1)} ${(y+b*.2*Math.sin(t+o*2)).toFixed(1)}L${(x+a*.93*Math.cos(t+o)).toFixed(1)} ${(y+b*.93*Math.sin(t+o)).toFixed(1)}`; } return d; };
+  const griglia='482,492 530,446 565,426 640,416 700,412 780,402 850,392 872,398 880,440 862,465 850,495 800,515 700,532 600,538 570,534 530,500';
+  let maglia=''; for(let i=0;i<9;i++){ let d=''; for(let x=470;x<=890;x+=14) d+=(d?'L':'M')+x+' '+(424+i*15-(x-470)*.075+((x/14|0)%2?5:0)).toFixed(1); maglia+=d; }
+  return {
+   forti:[K('36,310 32,265 36,225 42,180 52,152 75,128 95,98 115,78 135,66 170,59 240,57 330,55 440,55 490,57 520,66 545,82 590,108 640,145 690,185 718,207 770,232 815,262 848,288 868,298'),
+    K('868,298 876,318 879,345 893,368 897,390 893,420 896,445 901,485 890,503 868,513 850,515'),K('850,515 830,530 780,543 700,555 620,562 575,560 555,556'),K('555,556 530,568 490,571 440,569 380,560 342,547'),
+    K('98,385 150,420 200,455 246,484'),K('246,484 240,425 243,382 257,351 279,342 302,354 322,388 334,445 342,547'),K('36,247 50,243 66,262 79,305 88,350 98,385'),
+    E(293,473,45,111),E(64,334,30,75),K('268,90 380,84 470,82 537,82'),K('268,90 284,150 299,205 315,230'),K('315,230 400,227 480,222 600,215 716,207'),
+    K('352,313 420,340 480,352 528,356 600,351 680,342 800,331 848,322 868,298'),K('315,230 325,275 352,313'),K(griglia,1)],
+   medie:[E(286,473,33,86),E(58,334,18,61),razze(286,473,33,86),razze(58,334,18,61),E(286,473,7,17),E(58,334,4,12),
+    K('78,148 110,165 160,193 235,231'),K('78,148 90,118 108,95 130,88'),K('110,165 122,122 143,90 186,84 170,125 156,189'),K('162,194 176,132 194,88 214,84 236,97 254,132 266,180 270,212'),K('130,88 117,122 106,162'),R('235,231 268,232 270,212'),K('268,232 256,190 246,166'),K('246,166 238,200 235,231'),
+    K('135,68 200,59 240,62 258,74 268,90'),K('440,57 495,63 540,82'),K('553,92 610,130 700,205'),
+    K('180,203 188,187 208,182 226,187 231,205 224,222 204,221 186,212',1),R('206,222 211,252 227,254 230,232'),
+    K('264,234 246,256 231,292 225,342 225,400 231,447'),K('156,190 137,214 129,260 127,330 131,396'),K('106,163 87,190 80,230 82,300 95,362'),K('72,194 78,192 87,200 86,207 77,205 72,200',1),K('128,231 136,229 148,237 148,245 137,244 129,238',1),
+    K('92,366 140,398 190,432 238,464'),
+    K('352,313 362,345 378,376 410,401 454,418'),R('454,418 454,384'),K('454,384 520,384 575,389 612,390'),K('612,390 604,374 540,366 470,353 420,340'),K('372,327 392,338 412,346 440,356'),K('398,342 408,366 420,382 446,396'),R('412,346 420,382'),K('440,356 436,372 446,396'),
+    K('604,374 680,376 745,373 800,355 848,322'),K('612,390 670,394 706,402'),K('750,402 790,386 822,360 866,334'),K('866,334 878,345 874,362'),E(728,392,22,17),
+    K('430,415 480,437 535,452 565,426'),K('525,500 548,524 580,540 640,541 720,535 800,520 846,502 862,464'),
+    K('428,532 438,508 466,496 532,498'),K('428,532 446,547 500,556 555,556'),K('532,498 520,506 536,532 555,556'),E(490,513,14,11),K('862,464 872,449 892,441'),K('892,441 884,470 850,515'),K('305,360 330,342 352,313')],
+   tenui:[K('440,226 480,262 540,305 600,350'),K('640,213 720,250 790,292 836,325'),K('50,182 100,205 170,238 232,262'),K('90,352 150,382 225,418'),K('342,350 372,400 390,470 392,540'),K('300,100 420,95 530,94'),K('330,222 460,214 690,203'),K('120,72 240,66 420,63 510,68')],
+   griglia:K(griglia,1), maglia,
+   tetto:R('334,57 343,10 348,4 440,4 446,10 456,56'), tetto2:R('334,57 456,56')+R('343,10 352,15 438,15 446,10')
+  };
+})();
+const TARGA_PAPA='M499 -493Q499 -433 474 -387Q450 -341 406 -316Q361 -290 304 -290H181Q176 -290 176 -285V-12Q176 -7 172 -4Q169 0 164 0H72Q67 0 64 -4Q60 -7 60 -12V-689Q60 -694 64 -698Q67 -701 72 -701H303Q361 -701 406 -675Q450 -649 474 -602Q499 -554 499 -493ZM383 -491Q383 -541 356 -571Q330 -601 286 -601H181Q176 -601 176 -596V-388Q176 -383 181 -383H286Q330 -383 356 -412Q383 -442 383 -491ZM1005 -10 979 -117Q978 -121 974 -121H768Q764 -121 763 -117L738 -10Q735 0 724 0H629Q616 0 619 -13L801 -690Q804 -700 815 -700H929Q940 -700 943 -690L1125 -13L1126 -9Q1126 0 1115 0H1019Q1008 0 1005 -10ZM792 -212H950Q952 -212 954 -214Q956 -215 955 -218L873 -546Q872 -549 870 -549Q868 -549 867 -546L787 -218Q786 -215 788 -214Q790 -212 792 -212ZM1717 -493Q1717 -433 1692 -387Q1668 -341 1624 -316Q1579 -290 1522 -290H1399Q1394 -290 1394 -285V-12Q1394 -7 1390 -4Q1387 0 1382 0H1290Q1285 0 1282 -4Q1278 -7 1278 -12V-689Q1278 -694 1282 -698Q1285 -701 1290 -701H1521Q1579 -701 1624 -675Q1668 -649 1692 -602Q1717 -554 1717 -493ZM1601 -491Q1601 -541 1574 -571Q1548 -601 1504 -601H1399Q1394 -601 1394 -596V-388Q1394 -383 1399 -383H1504Q1548 -383 1574 -412Q1601 -442 1601 -491ZM2223 -10 2197 -117Q2196 -121 2192 -121H1986Q1982 -121 1981 -117L1956 -10Q1953 0 1942 0H1847Q1834 0 1837 -13L2019 -690Q2022 -700 2033 -700H2147Q2158 -700 2161 -690L2343 -13L2344 -9Q2344 0 2333 0H2237Q2226 0 2223 -10ZM2010 -212H2168Q2170 -212 2172 -214Q2174 -215 2173 -218L2091 -546Q2090 -549 2088 -549Q2086 -549 2085 -546L2005 -218Q2004 -215 2006 -214Q2008 -212 2010 -212ZM2130 -772Q2130 -764 2120 -764H2058Q2049 -764 2044 -772L1972 -874Q1970 -877 1970 -881Q1970 -889 1980 -889H2056Q2066 -889 2071 -881L2128 -778Q2130 -774 2130 -772Z';
+let autoVista=0;
 function fotoAuto(km){
-  let g=''; for(let i=-30;i<=30;i++) g+=`<path d="M${466+i*26} 330L${466+i*150} 660"/>`; for(const y of [330,340,354,374,402,442,498,576]) g+=`<path d="M-900 ${y}H1830"/>`;
-  return `<figure class="futuro"><svg viewBox="-60 -90 1050 740" role="img" aria-label="La Toyota Corolla di papà, bianca, con l’insegna taxi accesa, in una scena al neon">
-  <defs><clipPath id="fa-s"><polygon points="${SAGOMA}"/></clipPath>
-  <linearGradient id="fa-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b1c"/><stop offset=".5" stop-color="#0b2f6b"/><stop offset=".57" stop-color="#1c8fd6"/><stop offset=".575" stop-color="#071329"/><stop offset="1" stop-color="#040915"/></linearGradient>
-  <linearGradient id="fa-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35d6ff" stop-opacity=".55"/><stop offset=".45" stop-color="#2b6cff" stop-opacity=".12"/><stop offset="1" stop-color="#ffb51a" stop-opacity=".22"/></linearGradient>
-  <linearGradient id="fa-l"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#bff3ff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <radialGradient id="fa-f"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#bdf1ff" stop-opacity=".85"/><stop offset="1" stop-color="#35d6ff" stop-opacity="0"/></radialGradient>
-  <filter id="fa-b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter><filter id="fa-b2" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="9"/></filter></defs>
-  <rect x="-900" y="-90" width="2730" height="740" fill="url(#fa-c)"/>
-  <circle cx="466" cy="230" r="285" fill="none" stroke="#ffc21a" stroke-width="5" opacity=".8"/><circle cx="466" cy="230" r="285" fill="none" stroke="#ffc21a" stroke-width="16" opacity=".5" filter="url(#fa-b2)"/>
-  <rect x="-900" y="332" width="2730" height="320" fill="#050d1f"/><g stroke="#27b9f5" stroke-width="2" opacity=".5" fill="none">${g}</g>
-  <ellipse cx="480" cy="535" rx="450" ry="58" fill="#000" opacity=".75" filter="url(#fa-b)"/><ellipse cx="480" cy="560" rx="420" ry="26" fill="#19c3ff" opacity=".55" filter="url(#fa-b)"/>
-  <polygon points="${SAGOMA}" fill="#0a2348" stroke="#27c7ff" stroke-width="16" stroke-linejoin="round" filter="url(#fa-b)"/><polygon points="${SAGOMA}" fill="#12305c" stroke="#8be8ff" stroke-width="4" stroke-linejoin="round"/>
-  <g clip-path="url(#fa-s)"><image href="${FOTO_AUTO}" width="932" height="621" preserveAspectRatio="none"/><rect width="932" height="621" fill="url(#fa-t)"/><rect class="lampo" x="-260" y="0" width="220" height="621" fill="url(#fa-l)" transform="skewX(-18)"/></g>
-  <g transform="rotate(-6.200 725 462)"><rect x="640" y="438" width="170" height="48" rx="6" fill="#04101f" stroke="#8be8ff" stroke-width="2"/><text x="725" y="474" text-anchor="middle" font-family="Overpass" font-weight="800" font-size="36" letter-spacing="5" fill="#dff8ff">PAPÀ</text></g>
-  <ellipse cx="425" cy="372" rx="95" ry="50" fill="url(#fa-f)" opacity=".85"/><ellipse cx="858" cy="330" rx="60" ry="42" fill="url(#fa-f)" opacity=".8"/>
-  <rect x="322" y="2" width="150" height="56" rx="12" fill="#ffc21a" filter="url(#fa-b2)" opacity=".9"/><path d="M334 58l8-46c1-6 5-9 11-9h88c6 0 10 3 11 9l8 46z" fill="#ffc21a"/><text x="397" y="45" text-anchor="middle" font-family="Overpass" font-weight="900" font-size="38" letter-spacing="3" fill="#17212b">TAXI</text>
+  const b=BOZZA, anima=Date.now()-autoVista>20000; autoVista=Date.now(); let i=0; const T=(l,c)=>l.map(d=>`<path class="${c}" pathLength="1" style="--n:${i++}" d="${d}"/>`).join('');
+  let q=''; for(let x=-900;x<=1840;x+=40) q+=`M${x} -90V650`; for(let y=-90;y<=650;y+=40) q+=`M-900 ${y}H1840`;
+  const mira=(x,y,r)=>`M${x-r} ${y}H${x+r}M${x} ${y-r}V${y+r}`;
+  return `<figure class="bozzetto${anima?' anima':''}"><svg viewBox="-60 -70 1050 730" role="img" aria-label="Bozzetto a linee della Toyota Corolla di papà, con l’insegna taxi e la targa PAPÀ">
+  <defs><clipPath id="bz-g"><path d="${b.griglia}"/></clipPath><filter id="bz-l" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+  <path d="${q}" class="quad"/>
+  <path class="costr" d="M-900 621L-60 594L990 560L1840 533M-60 96L990 -8M-60 640L342 547M718 207L990 330M98 385L-60 280M${240} 57L-60 40M${mira(293,473,140).slice(1)}${mira(64,334,96)}M293 584V636M64 409V636M293 624H64M293 624l-12 -5v10zM64 624l12 -5v10z"/>
+  <g class="alone" filter="url(#bz-l)">${b.forti.map(d=>`<path d="${d}"/>`).join('')}</g>
+  <g class="bis" transform="translate(3 -2.500)">${b.forti.map(d=>`<path d="${d}"/>`).join('')}</g>
+  <g clip-path="url(#bz-g)"><path class="tenue" d="${b.maglia}"/></g>${T(b.forti,'forte')}${T(b.medie,'media')}${T(b.tenui,'tenue')}
+  <g class="insegna"><path class="alone" filter="url(#bz-l)" d="${b.tetto}"/>${T([b.tetto],'forte')}${T([b.tetto2],'media')}<text x="396" y="48" text-anchor="middle">TAXI</text></g>
+  <g transform="translate(725 463) rotate(-6.200)"><rect x="-90" y="-25" width="180" height="50" rx="6" fill="#f7f9fa" stroke="#17212b" stroke-width="2"/><path d="M-84 -25H-70V25H-84a6 6 0 0 1-6 -6V-19a6 6 0 0 1 6 -6zM84 -25H70V25H84a6 6 0 0 0 6 -6V-19a6 6 0 0 0-6 -6z" fill="#0a4da3"/><path fill="#17212b" transform="translate(${-2366*.0485/2} 17) scale(.0485)" d="${TARGA_PAPA}"/></g>
   </svg><figcaption><b>Toyota Corolla</b>${km?`<span class="cifra">${km} km</span>`:''}</figcaption></figure>`;
 }
