@@ -5,7 +5,7 @@ const LATO='<ellipse cx="131" cy="86" rx="128" ry="7" fill="#000" opacity=".4"/>
 // i motivi che si ripetono stanno una volta sola nella pagina; i colori di giorno e di notte arrivano dal foglio di stile
 document.body.insertAdjacentHTML('afterbegin',`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="g-cielo" x2="0" y2="1"><stop offset="0" style="stop-color:var(--cielo1)"/><stop offset="1" style="stop-color:var(--cielo2)"/></linearGradient>
-<pattern id="p-milano" width="370" height="60" patternUnits="userSpaceOnUse"><path d="${SKY}" transform="scale(1.04 1)" style="fill:var(--milano)"/><path class="buio" fill="#ffd98a" d="M24 50h3v3h-3zM56 46h3v3h-3zM140 52h3v3h-3zM218 26h2v3h-2zM218 38h2v3h-2zM250 50h3v3h-3zM296 34h3v3h-3zM330 52h3v3h-3z"/></pattern>
+<pattern id="p-milano" width="370" height="90" patternUnits="userSpaceOnUse"><path d="${SKY}" transform="scale(1.04 1)" style="fill:var(--milano)"/><path class="buio" fill="#ffd98a" d="M24 50h3v3h-3zM56 46h3v3h-3zM140 52h3v3h-3zM218 26h2v3h-2zM218 38h2v3h-2zM250 50h3v3h-3zM296 34h3v3h-3zM330 52h3v3h-3z"/></pattern>
 <pattern id="p-trave" width="26" height="32" patternUnits="userSpaceOnUse"><path d="M-1 27L13 5 27 27" style="stroke:var(--ferro2)" stroke-width="3" fill="none"/><path d="M0 5h26M0 27h26" style="stroke:var(--ferro)" stroke-width="5"/></pattern>
 <pattern id="p-stelle" width="190" height="120" patternUnits="userSpaceOnUse"><g fill="#fff" opacity=".75"><circle cx="18" cy="22" r="1.2"/><circle cx="61" cy="74" r="1"/><circle cx="96" cy="16" r="1.3"/><circle cx="131" cy="58" r="1.2"/><circle cx="166" cy="30" r="1"/><circle cx="150" cy="104" r="1.1"/></g></pattern>
 <pattern id="p-pioggia" width="90" height="540" patternUnits="userSpaceOnUse"><path d="M31 5l-3.8 23M121 5l-3.8 23M10 59l-3.3 20M100 59l-3.3 20M9 100l-2.7 16M99 100l-2.7 16M40 127l-2.8 17M130 127l-2.8 17M39 194l-2.9 17M129 194l-2.9 17M22 229l-4.2 25M112 229l-4.2 25M51 262l-4.3 26M141 262l-4.3 26M8 319l-3.1 19M98 319l-3.1 19M16 336l-3.2 19M106 336l-3.2 19M71 380l-3.6 22M161 380l-3.6 22M56 428l-3.6 21M146 428l-3.6 21M9 459l-3.0 18M99 459l-3.0 18M60 513l-3.2 19M150 513l-3.2 19" style="stroke:var(--goccia)" stroke-width="1.6" stroke-linecap="round" fill="none"/></pattern>
@@ -24,7 +24,7 @@ const astro=()=>`<svg class="astro giorno" viewBox="-60 -60 120 120"><circle r="
 const cade=(m,c)=>`<svg class="cade ${c}"><rect width="100%" height="100%" fill="url(#p-${m})"/></svg>`;
 const GOCCE=[[4,3.1,1,0],[17,.5,.7,1],[31,5.2,.8,0],[44,2.4,1.1,1],[53,6.6,.7,0],[62,.9,.9,0],[68,4.4,.75,1],[80,6,1,0],[91,7.4,.8,1],[10,7.6,.8,0],[38,8.4,.7,0],[95,1,.7,0]].map(([x,y,l,s],i)=>`<svg class="goccia${s?' scivola':''}" style="left:${x}%;top:${y}rem;width:${l}rem;height:${(l*1.3).toFixed(2)}rem;animation-delay:-${i*1.7}s"><use href="#d-goccia"/></svg>`).join('');
 function strati(terra){
-  const [t,forza]=(document.documentElement.dataset.cielo||'').split(' '), piove=t==='pioggia'||t==='temporale', banchi='<i class="banco"></i><i class="banco due"></i>';
+  const [t,forza]=(document.documentElement.dataset.cielo||'').split(' '), piove=t==='pioggia'||t==='temporale', banchi='<i class="banco"></i><i class="banco b2"></i>';
   if(terra) return piove?cade('pioggia','')+(forza==='forte'?cade('pioggia2','lenta'):''):t==='neve'?cade('neve','fiocchi')+cade('neve2','fiocchi lenta'):t==='nebbia'?banchi:'';
   if(t==='sole') return astro();
   if(t==='misto') return astro()+nube(47,2.4,5.6,46,9)+nube(4,3.6,7,60,20);
@@ -32,9 +32,9 @@ function strati(terra){
   if(t==='nuvole') return coperto;
   if(piove) return coperto+cade('pioggia2','lenta')+cade('pioggia','')+GOCCE+(t==='temporale'?'<i class="lampo"></i>':'');
   if(t==='neve') return coperto+cade('neve2','fiocchi lenta')+cade('neve','fiocchi');
-  return t==='nebbia'?banchi+'<i class="banco tre"></i>':'';
+  return t==='nebbia'?banchi+'<i class="banco b3"></i>':'';
 }
-const tempo=terra=>`<div class="tempo${terra?' terra':''}" aria-hidden="true">${strati(terra)}</div>`;
+const tempo=terra=>`<div class="atmosfera${terra?' terra':''}" aria-hidden="true">${strati(terra)}</div>`;
 // cielo di Milano: riempie lo spazio che trova, il profilo della città resta appoggiato in basso
 const cielo=(o={})=>`<svg class="fondale" aria-hidden="true"><rect width="100%" height="100%" fill="url(#g-cielo)"/><rect class="buio stelle" width="100%" height="100%" fill="url(#p-stelle)"/><svg y="100%" overflow="visible"><g transform="translate(0 -${(o.prato??6)+60-(o.prato===0?0:2)})"><rect width="3000" height="60" fill="url(#p-milano)"/></g>${o.prato===0?'':`<rect y="-${o.prato??6}" width="3000" height="${o.prato??6}" style="fill:var(--prato)"/>`}</svg>${o.via?`<svg x="50%" y="100%" overflow="visible"><g transform="translate(-195 -${o.prato})"><path d="M186 0h18l320 ${o.prato}H-134z" style="fill:var(--asf)"/><path d="M187 0h1.5L-92 ${o.prato}h-20zM201.5 0h1.5l299 ${o.prato}h-20z" style="fill:var(--riga)"/><path d="M194.4 8h1.2v5h-1.2zM194 24h2v8h-2zM193.5 45h3v11h-3zM192.5 72h5v16h-5zM191 108h8v24h-8zM189.5 158h11v38h-11z" style="fill:var(--riga)"/></g></svg>`:''}${o.trave?`<rect x="4" y="26" width="11" height="100%" style="fill:var(--ferro)"/><svg x="100%" overflow="visible"><rect x="-15" y="26" width="11" height="3000" style="fill:var(--ferro)"/></svg><svg y="11" height="32"><rect width="3000" height="32" fill="url(#p-trave)"/></svg>`:''}</svg>`+tempo();
 // l'auto di papà vista dall'alto
