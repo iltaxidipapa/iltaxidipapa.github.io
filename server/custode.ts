@@ -65,9 +65,9 @@ async function concerti() {
   for (const [pagina, luogo] of [["milano-san-siro_55", "Stadio San Siro"], ["milano-ippodromo-snai_391", "Ippodromo Snai San Siro"], ["milano-ippodromo-snai-la-maura_857", "Ippodromo La Maura"]]) for (const [d, n] of await bus(pagina)) metti(d, n, luogo);
   return Object.values(giorni).sort((a, b) => a.dal < b.dal ? -1 : 1);
 }
-// ---- secondo giro (?gruppo=eventi): teatri, palazzetti e concerti più piccoli
+// ---- secondo giro (?gruppo=eventi): teatri, palazzetti, congressi e concerti più piccoli; terzo giro (?gruppo=citta): il portale del Comune
 const oraRoma = (d: Date) => d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-type Ev = { dal: string; al?: string; ora?: string | null; fine?: string | null; nome: string; luogo: string; che?: string; u?: string; v?: number };
+type Ev = { dal: string; al?: string; ora?: string | null; fine?: string | null; nome: string; luogo: string; che?: string; u?: string; v?: string; via?: string; nei?: string[][]; set?: (string | 0)[]; x?: 1 };
 const inOrdine = (l: Ev[]) => { const oggi = giornoRoma(), visti = new Set<string>(); return l.filter((e) => { const k = e.dal + (e.ora || "") + e.nome + e.luogo; if ((e.al || e.dal) < oggi || !e.nome || visti.has(k)) return false; visti.add(k); return true; }).sort((a, b) => (a.dal + (a.ora || "")) < (b.dal + (b.ora || "")) ? -1 : 1); };
 async function scala() {
   const h = await (await prendi("https://www.teatroallascala.org/it/calendario-xs.html", 40000)).text(), out: Ev[] = [];
@@ -100,26 +100,100 @@ async function sport() {
     for (const e of j.documents || []) { const s = (e.genres || []).some((g: any) => g.key === "sport") || / vs\.? /.test(e.name), dal = String(e.eventDate).slice(0, 10); if (e.isDeleted || !s || out.some((x) => x.dal === dal && x.luogo === FORUM)) continue; const nome = pulisci(e.name).replace(/Armani Olimpia/g, "Olimpia").replace(/ vs\.? /, " - "); out.push({ dal, ora: null, nome, luogo: FORUM, che: /volley/i.test(nome) ? "volley" : /olimpia/i.test(nome) ? "basket" : "sport" }); } } catch (e) { errori.push(String(e)); }
   if (errori.length) console.error("sport", errori.join(" | ")); const l = inOrdine(out); if (errori.length > 1 || !l.length) throw new Error(errori.join(" | ") || "sport: niente"); return l;
 }
-// concerti e teatri di tutta Milano da mentelocale.it: una pagina per i concerti e una per i teatri; delle date vicine si legge anche l'ora, una volta sola
+// ---- i giorni e gli orari scritti nella scheda di uno spettacolo: «da martedì a venerdì ore 19.30; sabato ore 20.30; domenica ore 16.30»
+type Quando = { dal?: string; al?: string; ora?: string; nei?: (string | undefined)[][]; set?: (string | 0)[]; sparse?: boolean };
+const MM = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"], M = `(?:${MM.join("|")})`;
+const SG = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"], G = "(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica)", ORA = "(?:alle|dalle|ore|h)\\.?\\s*(?:ore\\s*)?(\\d{1,2})[.:](\\d\\d)";
+const sg = (s: string) => SG.indexOf(s.slice(0, 3).toLowerCase()), hm = (a: string, b: string) => a.padStart(2, "0") + ":" + b, data = (a: number, m: number, g: number) => `${a}-${String(m).padStart(2, "0")}-${String(g).padStart(2, "0")}`;
+const sett = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
+const mese = (s?: string) => s ? MM.indexOf(s.toLowerCase()) + 1 : 0;
+// orari per giorno della settimana; un'ora senza giorno vale per tutti gli altri
+function perSettimana(t: string, uno = false): { set: (string | 0)[] | null; ora?: string } {
+  const set: (string | 0)[] = [0, 0, 0, 0, 0, 0, 0]; let n = 0, resto = t;
+  for (const m of t.matchAll(new RegExp(`((?:${G}(?:\\s*,\\s*(?:e\\s+)?|\\s+e\\s+|\\s+ed\\s+|\\s+al?\\s+|\\s+))+)${ORA}`, "gi"))) {
+    const gg = [...m[1].matchAll(new RegExp(G, "gi"))].map((x) => sg(x[0])), ora = hm(m[2], m[3]); resto = resto.replace(m[0], " ");
+    if (gg.length === 2 && /\sal?\s/i.test(m[1])) for (let k = gg[0], i = 0; i < 7; k = (k + 1) % 7, i++) { set[k] = ora; n++; if (k === gg[1]) break; } else for (const k of gg) { set[k] = ora; n++; }
+  }
+  const altre = [...resto.matchAll(new RegExp(ORA, "gi"))].map((m) => hm(m[1], m[2])), ora = altre[0];
+  if (!n) return { set: null, ora: uno ? altre.pop() : altre.every((x) => x === ora) ? ora : undefined };
+  return { set: ora ? set.map((x) => x || ora) : set, ora };
+}
+// senza una data chiara vale solo l'ora, se ce n'è una sola
+const solaOra = (t: string): Quando | null => { const o = [...new Set([...t.matchAll(new RegExp(ORA, "gi"))].map((m) => hm(m[1], m[2])))]; return o.length === 1 ? { ora: o[0] } : null; };
+function quandoDice(testo: string): Quando | null {
+  const t = testo.replace(/\s+/g, " ").trim();
+  // un periodo, o due di fila: «Dal 4 al 7 febbraio e dal 10 al 13 febbraio 2027»
+  const P = `da(?:l(?:l['’])?)?\\s*(?:${G}\\s+)?(\\d{1,2})°?(?:\\s+(${M}))?(?:\\s+(\\d{4}))?\\s+al?(?:l['’])?\\s*(?:${G}\\s+)?(\\d{1,2})°?(?:\\s+(${M}))?(?:\\s+(\\d{4}))?`;
+  const periodi: RegExpMatchArray[] = []; let i = 0;
+  for (;;) { const m = t.slice(i).match(new RegExp(`^${i ? "(?:\\s*,)?\\s*(?:e\\s+)?" : ""}${P}`, "i")); if (!m) break; periodi.push(m); i += m[0].length; if (periodi.length > 5) break; }
+  if (periodi.length) {
+    let me = 0, an = 0; const out: string[][] = [];
+    for (const m of periodi.reverse()) { const m2 = mese(m[5]) || me, a2 = +(m[6] || 0) || an, m1 = mese(m[2]) || m2; if (!m2 || !a2) return null; let a1 = +(m[3] || 0) || a2; const al = data(a2, m2, +m[4]); let dal = data(a1, m1, +m[1]); if (dal > al && !m[3]) dal = data(--a1, m1, +m[1]); if (dal > al) return null; out.unshift([dal, al]); me = m1; an = a1; }
+    const dopo = t.slice(i, i + 200), w = perSettimana(dopo), dal = out[0][0], al = out[out.length - 1][1], lunghi = (Date.parse(al) - Date.parse(dal)) / 864e5 > 24;
+    if (!w.set && (lunghi || /\brepliche\b|\bdate\b|appuntament|\bogni\b/i.test(dopo))) return { sparse: true, ...(w.ora ? { ora: w.ora } : {}) };
+    return { dal, al, ...(out.length > 1 ? { nei: out } : {}), ...(w.set ? { set: w.set } : w.ora ? { ora: w.ora } : {}) };
+  }
+  // giorni uno per uno: «Venerdì 29 e domenica 31 gennaio 2027, rispettivamente alle ore 20.00 e alle ore 16.00»
+  const D = [...t.matchAll(new RegExp(`(${G})\\s+(\\d{1,2}|primo)°?(?:\\s+(${M}))?(?:\\s+(\\d{4}))?`, "gi"))]; if (!D.length || D[0].index! > 60) return solaOra(t);
+  const buone = [D[0]]; for (const m of D.slice(1)) { const p = buone[buone.length - 1], buco = t.slice(p.index! + p[0].length, m.index!); if (buco.length > 60 || /[a-zà-ù]{9,}/i.test(buco.replace(/rispettivamente/i, ""))) break; buone.push(m); }
+  let me = 0, an = 0; const g: { d: string; dopo: string }[] = [];
+  for (let k = buone.length - 1; k >= 0; k--) { const m = buone[k]; me = mese(m[3]) || me; an = +(m[4] || 0) || an; if (!me || !an) { buone.splice(k, 1); continue; } const d = data(an, me, +m[2] || 1); if (sett(d) !== sg(m[1])) return solaOra(t); g.unshift({ d, dopo: t.slice(m.index! + m[0].length, k + 1 < buone.length ? buone[k + 1].index! : m.index! + m[0].length + 170) }); }
+  if (!g.length) return solaOra(t);
+  const ore = (s: string) => [...s.matchAll(new RegExp(ORA, "gi"))].map((m) => hm(m[1], m[2])), fine = g[g.length - 1].dopo, ult = ore(fine);
+  let per: (string | undefined)[];
+  if (g.length > 1 && g.slice(0, -1).some((x) => ore(x.dopo).length)) per = g.map((x) => ore(x.dopo).pop());
+  else { const w = perSettimana(fine, g.length === 1); per = g.length > 1 && /rispettivamente/i.test(fine) && ult.length >= g.length ? ult.slice(0, g.length) : w.set ? g.map((x) => (w.set![sett(x.d)] || undefined) as string | undefined) : g.map(() => w.ora); }
+  if (g.length === 1) return { dal: g[0].d, al: g[0].d, ...(per[0] ? { ora: per[0] } : {}) };
+  return { dal: g[0].d, al: g[g.length - 1].d, nei: g.map((x, k) => per[k] ? [x.d, x.d, per[k]] : [x.d, x.d]) };
+}
+// concerti e teatri di tutta Milano da mentelocale.it: una pagina per i concerti e una per i teatri; la scheda, che dà giorni e orari, si legge una volta sola (e di nuovo se cambia la data)
 async function altri(prima: Ev[]) {
-  const oggi = giornoRoma(), anno = +oggi.slice(0, 4), noti = new Map((prima || []).filter((e) => e.v).map((e) => [e.u, e])), out = new Map<string, Ev & { via: string }>();
+  const oggi = giornoRoma(), anno = +oggi.slice(0, 4), noti = new Map((prima || []).filter((e) => e.v).map((e) => [e.u, e])), out = new Map<string, Ev & { via: string; b: string }>();
   for (const [pagina, che] of [["musica", "concerto"], ["teatro", "teatro"]]) {
     const h = await (await prendi(`https://www.mentelocale.it/milano/${pagina}/`, 40000)).text(); let n = 0;
     for (const c of h.split('<a class="evc').slice(1)) {
       const b = c.slice(0, 6000), via = b.match(/href="([^"]+)"/)?.[1] || "", u = via.match(/\/(\d{4,})-/)?.[1], g = b.match(/class="badge">([\s\S]*?)<b>(\d{1,2})<\/b>\s*<span>([A-Z]{3})/), nome = pulisci(b.match(/<h4>([\s\S]*?)<\/h4>/)?.[1] || ""), luogo = pulisci(b.match(/class="eplace">([\s\S]*?)<\/div>/)?.[1] || "").replace(/, Milano$/, ""); if (!u || !g || !nome || !luogo) continue; n++;
       const mm = MESI.indexOf(g[3].toLowerCase()) + 1; if (!mm) continue; let d = `${anno}-${String(mm).padStart(2, "0")}-${g[2].padStart(2, "0")}`; if (d < oggi) d = (anno + 1) + d.slice(4);
       const fino = /fino/i.test(g[1]); if (fino && Date.parse(d) - Date.parse(oggi) > 60 * 864e5 || /\bmostra\b|mercatin|\bvisita\b|calendario di iniziative|appuntamenti/i.test(nome) || out.has(u)) continue;
-      out.set(u, { dal: fino ? oggi : d, ...(fino ? { al: d } : {}), nome: nome.slice(0, 150), luogo: luogo.slice(0, 80), che, u, via });
+      out.set(u, { dal: fino ? oggi : d, ...(fino ? { al: d } : {}), nome: nome.slice(0, 150), luogo: luogo.slice(0, 80), che, u, via, b: (fino ? "fino " : "") + d });
     }
     if (n < 20) throw new Error(`mentelocale ${pagina}: pagina cambiata (${n})`);
   }
-  const l = [...out.values()], limite = giornoRoma(new Date(Date.now() + 14 * 864e5));
-  for (const e of l) { const p = noti.get(e.u!); if (p) { e.v = 1; if (p.ora) e.ora = p.ora; if (p.al && p.al > e.dal && !e.al) e.al = p.al; } }
-  const leggo = l.filter((e) => !e.v && e.dal <= limite).sort((a, b) => a.dal < b.dal ? -1 : 1).slice(0, 30);
-  for (let i = 0; i < leggo.length; i += 5) await Promise.all(leggo.slice(i, i + 5).map(async (e) => { try {
-    const h = await (await prendi(new URL(e.via, "https://www.mentelocale.it").href, 15000)).text(), s = h.match(/<script type="application\/ld\+json"[^>]*>(\{[^<]*"@type":"Event"[^<]*)<\/script>/)?.[1]; e.v = 1; if (!s) return; const j = JSON.parse(s), o = String(j.description || "").match(/\bore (\d{1,2})[.:](\d\d)/);
-    if (o) e.ora = o[1].padStart(2, "0") + ":" + o[2]; const f = String(j.endDate || "").slice(0, 10); if (/^\d{4}-/.test(f) && f > e.dal && !e.al && Date.parse(f) - Date.parse(e.dal) < 60 * 864e5) e.al = f; } catch (x) { console.error("mentelocale", e.u, String(x)); } }));
-  return inOrdine(l.map(({ via: _, ...e }) => e));
+  const l = [...out.values()];
+  for (const e of l) { const p = noti.get(e.u!); if (p && p.v === e.b) for (const k of ["dal", "al", "ora", "nei", "set", "v", "x"] as const) if (p[k] !== undefined) (e as Record<string, unknown>)[k] = p[k]; }
+  const leggo = l.filter((e) => !e.v).sort((a, b) => a.dal < b.dal ? -1 : 1).slice(0, 120);
+  for (let i = 0; i < leggo.length; i += 6) await Promise.all(leggo.slice(i, i + 6).map(async (e) => { try {
+    const h = await (await prendi(new URL(e.via, "https://www.mentelocale.it").href, 15000)).text(), s = h.match(/<script type="application\/ld\+json"[^>]*>(\{[^<]*"@type":"Event"[^<]*)<\/script>/)?.[1]; e.v = e.b; if (!s) return;
+    const j = JSON.parse(s), t = pulisci(String(j.description || "")), fino = e.b.startsWith("fino"), q = quandoDice(t), f = String(j.endDate || "").slice(0, 10), oi = String(j.startDate || "").match(/T(\d\d:\d\d)/)?.[1]; if (/\bmostra\b/i.test(t) && !/concert|spettacol|musical/i.test(t)) { e.x = 1; return; }
+    if (q?.dal && (q.dal !== q.al || q.dal === e.dal)) { e.dal = q.dal; if (q.al! > q.dal) e.al = q.al; else delete e.al; if (q.nei) e.nei = q.nei as string[][]; if (q.set) e.set = q.set; }
+    else if (!q?.sparse && !fino && f > e.dal && Date.parse(f) - Date.parse(e.dal) < 24 * 864e5) e.al = f;
+    const ora = q?.ora || (!q || !q.dal && !q.sparse ? oi : undefined); if (ora && ora > "06:00") e.ora = ora; } catch (x) { console.error("mentelocale", e.u, String(x)); } }));
+  return inOrdine(l.map(({ via: _, b: __, ...e }) => e));
+}
+// congressi all'Allianz MiCo, dal calendario ufficiale: «18-20 feb 2027», «30 set-2 ott 2027»
+async function mico() {
+  const h = await (await prendi("https://www.micomilano.it/it/eventi")).text(), out: Ev[] = []; let n = 0;
+  for (const m of h.matchAll(/class="stl-event-dates[^>]*>(?:\s*<img[^>]*>)?([^<]+)<\/div>\s*<div class="stl-event-title">([\s\S]*?)<\/div>/g)) {
+    n++; const q = pulisci(m[1]).toLowerCase().match(/^(\d{1,2})(?:\s*([a-z]{3}))?(?:\s*[-–]\s*(\d{1,2}))?\s+([a-z]{3})[a-z]*\s+(\d{4})$/), m2 = q ? MESI.indexOf(q[4]) + 1 : 0, m1 = q?.[2] ? MESI.indexOf(q[2]) + 1 : m2; if (!q || !m1 || !m2) continue;
+    const al = data(+q[5], m2, +(q[3] || q[1])), dal = data(+q[5] - (m1 > m2 ? 1 : 0), m1, +q[1]); out.push({ dal, ...(al > dal ? { al } : {}), nome: pulisci(m[2]).slice(0, 90), luogo: "Allianz MiCo", che: "fiera" }); }
+  if (n && !out.length || !n && !/stl-events/.test(h)) throw new Error("mico: pagina cambiata"); return inOrdine(out);
+}
+// gli spettacoli dei teatri più grandi dal portale del Comune (yesmilano.it): l'elenco dà i titoli; la scheda, letta una volta sola, il teatro, i giorni precisi di recita e il sito del teatro
+async function yes(prima: Ev[]) {
+  const oggi = giornoRoma(), base = "https://www.yesmilano.it/eventi/tutti-gli-eventi", noti = new Map((prima || []).map((e) => [e.u, e])), out = new Map<string, Ev>();
+  for (let p = 0; p < 80; p += 5) { let n = 0;
+    for (const t of await Promise.all([0, 1, 2, 3, 4].map(async (k) => (await prendi(`${base}?page=${p + k}`, 40000)).text()))) for (const b of t.split('class="event-top-event card single_slide evento"').slice(1)) {
+      n++; const c = b.slice(0, 6000), u = c.match(/href="\/eventi\/tutti-gli-eventi\/([^"?#]+)"/)?.[1], nome = pulisci(c.match(/^\s*title="([^"]*)"/)?.[1] || ""), v = pulisci((c.match(/<div\s+class="data">([\s\S]*?)<\/div>/)?.[1] || "") + " " + (c.match(/data--from">([\s\S]*?)<\/div>/)?.[1] || "")); if (u && nome && !out.has(u)) out.set(u, { u, v, nome: nome.slice(0, 150), luogo: "", dal: "" }); }
+    if (n < 60) break; }
+  if (out.size < 40) throw new Error(`yesmilano: pagina cambiata (${out.size})`);
+  const l: Ev[] = [], leggo: Ev[] = []; for (const e of out.values()) { const p = noti.get(e.u); if (p?.v === e.v) l.push(p!); else leggo.push(e); }
+  for (let i = 0; i < Math.min(leggo.length, 90); i += 6) await Promise.all(leggo.slice(i, i + 6).map(async (e) => { try {
+    const h = await (await prendi(`${base}/${e.u}`, 20000)).text(), d = [...h.matchAll(/class="caption_date">\s*(?:Dal|Al|Il)\s*<time datetime="(\d{4}-\d\d-\d\d)/g)].map((m) => m[1]), teatri = /class="category"[^>]*>\s*(?:<a[^>]*>)?\s*Teatri/.test(h); if (!d.length) return;
+    const giorni = (e.dal = d[0], e.al = d[1] || d[0], Date.parse(e.al) - Date.parse(e.dal)) / 864e5, nei = [...h.matchAll(/<li>\s*(?:Dal|From|Il|On)\s+(\d\d\/\d\d\/\d{4})(?:\s+(?:Al|To)\s+(\d\d\/\d\d\/\d{4}))?\s*<\/li>/g)].map((m) => [iso(m[1])!, iso(m[2] || m[1])!]).filter((x) => x[1] >= oggi);
+    const via = h.match(/field--name-field-acquista-online[\s\S]{0,500}?href="(https:[^"]{8,220})"/)?.[1]; e.luogo = pulisci(h.match(/field--name-field-location[^>]*>([\s\S]*?)<\/div>/)?.[1] || "").slice(0, 80) || (teatri ? "" : "Milano"); e.che = teatri ? "teatro" : /concert/i.test(e.nome) ? "concerto" : "fiera";
+    if (!e.luogo || /luoghi vari/i.test(e.luogo) || !teatri && giorni > 10 || /\bmostr[ae]\b|mercatin|da non perdere|\bvacanze\b|villagg|concerti del|spettacoli a milano|\bweekend\b/i.test(e.nome)) e.x = 1; else { if (nei.length > 1) e.nei = nei.sort((a, b) => a[0] < b[0] ? -1 : 1); if (via) e.via = via.replace(/&amp;/g, "&"); }
+    l.push(e); } catch (x) { console.error("yesmilano", e.u, String(x)); } }));
+  if (!l.length) throw new Error("yesmilano: nessuna scheda letta"); return inOrdine(l);
 }
 // benzina self nell'area di Milano (Ministero delle Imprese, prezzi comunicati dai gestori)
 async function benzina() {
@@ -161,7 +235,7 @@ async function segna(chiave: string, fai: () => Promise<any>, prima: any) {
   catch (e) { const m = String((e as Error)?.message || e).slice(0, 200); console.error(chiave, m); await db.from("dati_pubblici").upsert({ chiave, ...(prima ? {} : { valore: null }), controllato: ora, falliti: (prima?.falliti || 0) + 1, errore: m }); return "NO: " + m; }
 }
 Deno.serve(async (req) => {
-  const eventi = new URL(req.url).searchParams.get("gruppo") === "eventi", guardia = eventi ? "giro-eventi" : "giro";
+  const gruppo = new URL(req.url).searchParams.get("gruppo") || "", eventi = gruppo === "eventi", guardia = eventi ? "giro-eventi" : gruppo === "citta" ? "giro-citta" : "giro";
   const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
   const { data, error } = await db.from("dati_pubblici").select("chiave,aggiornato,controllato,falliti"); if (error) return J({ errore: error.message }, 500);
   const p = Object.fromEntries(data.map((r) => [r.chiave, r])), eta = (k: string, c: "aggiornato" | "controllato" = "aggiornato") => p[k]?.[c] ? (Date.now() - Date.parse(p[k][c])) / 36e5 : 1e9;
@@ -169,9 +243,10 @@ Deno.serve(async (req) => {
   if (eta(guardia, "controllato") < 0.5) return J({ fermo: true });
   await db.from("dati_pubblici").upsert({ chiave: guardia, controllato: new Date().toISOString(), aggiornato: new Date().toISOString(), falliti: 0 });
   const esiti: Record<string, unknown> = {}, fai = async (k: string, f: () => Promise<unknown>) => { esiti[k] = await segna(k, f, p[k]); };
+  const letti = async (k: string) => (await db.from("dati_pubblici").select("valore").eq("chiave", k).maybeSingle()).data?.valore || [];
+  if (gruppo === "citta") { const v = await letti("yes"); await fai("yes", () => yes(v)); return J(esiti); }
   if (eventi) {
-    const { data: v } = await db.from("dati_pubblici").select("valore").eq("chiave", "altri").maybeSingle();
-    await fai("scala", scala); await fai("arcimboldi", arcimboldi); await fai("sport", sport); await fai("altri", () => altri(v?.valore || []));
+    const v = await letti("altri"); await fai("scala", scala); await fai("arcimboldi", arcimboldi); await fai("sport", sport); await fai("mico", mico); await fai("altri", () => altri(v));
     return J(esiti);
   }
   await Promise.all([
