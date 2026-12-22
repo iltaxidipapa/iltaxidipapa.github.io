@@ -76,18 +76,34 @@ async function radar(): Promise<Record<string, any[]>> {
   for (const k in out) out[k].sort((x, y) => x.min - y.min);
   return out;
 }
+// il tempo misurato a Linate (bollettino METAR, NOAA): si legge al massimo ogni 8 minuti
+function leggiMetar(raw: string) {
+  const p = raw.split(/\s+(?:TEMPO|BECMG|NOSIG|RMK|PROB\d+)\b/)[0].split(/\s+/), c = p.slice(p.findIndex((x) => /^\d{6}Z$/.test(x)) + 1);
+  const wx = c.filter((x) => /^(\+|-)?(MI|PR|BC|DR|BL|SH|TS|FZ)?((DZ|RA|SN|SG|PL|GR|GS|UP)+|FG|BR|HZ)$/.test(x) || /^(\+|-)?TS$/.test(x)), ha = (r: RegExp) => wx.some((x) => r.test(x));
+  const v = c.find((x) => /^\d{4}$/.test(x)), vis = v ? +v : 9999, nubi = c.map((x) => x.match(/^(FEW|SCT|BKN|OVC|VV)/)?.[1]).filter(Boolean), t = c.map((x) => x.match(/^(M?\d\d)\/(M?\d\d|\/\/)?$/)).find(Boolean);
+  const forte = ha(/^\+/) ? " forte" : "", cielo = ha(/TS/) ? "temporale forte" : ha(/SN|SG|PL|GS/) ? "neve" : ha(/RA|DZ|GR|UP/) ? "pioggia" + forte : ha(/^(FZ)?FG$/) && vis < 1000 || nubi.includes("VV") ? "nebbia" : nubi.some((x) => x === "BKN" || x === "OVC") ? "nuvole" : nubi.includes("SCT") ? "misto" : "sole";
+  return { cielo, foschia: ha(/BR|FG/) && !/^(nebbia|pioggia|neve|temporale)/.test(cielo), t: t ? +t[1].replace("M", "-") : null };
+}
+let linate: { t: number; v: Record<string, unknown> | null } = { t: 0, v: null };
+async function meteo() {
+  if (Date.now() - linate.t < 480000) return linate.v;
+  try { const r = await prendi("https://aviationweather.gov/api/data/metar?ids=LIML&format=json"); if (!r.ok) throw new Error("METAR " + r.status); const m = (await r.json())[0]; if (!m?.rawOb) throw new Error("METAR vuoto"); linate = { t: Date.now(), v: { quando: new Date(m.obsTime * 1000).toISOString(), ...leggiMetar(m.rawOb) } }; }
+  catch (e) { console.error("meteo", String(e)); linate.t = Date.now() - 360000; }
+  return linate.v;
+}
 const buoni: Record<string, { t: number; treni: unknown[] }> = {};
 let memo: { t: number; p: Promise<string> } | null = null;
 async function tutto() {
-  const [st, bg, rd] = await Promise.all([
+  const [st, bg, rd, mt] = await Promise.all([
     Promise.all(STAZIONI.map(async ([id, p]) => { 
       for (let n = 0; n < 2; n++) try { const treni = await stazione(p); buoni[id] = { t: Date.now(), treni }; return { id, ok: true, treni }; } catch (e) { console.error(id, String(e)); }
       const b = buoni[id]; return b && Date.now() - b.t < 900000 ? { id, ok: true, treni: b.treni } : { id, ok: false, treni: [] };
      })),
     bergamo().then((voli) => ({ ok: true, voli })).catch((e) => { console.error(e); return { ok: false, voli: [] }; }),
     radar().then((v) => ({ ok: true, v })).catch((e) => { console.error(e); return { ok: false, v: { LIN: [], MXP: [], BGY: [] } as Record<string, unknown[]> }; }),
+    meteo(),
   ]);
-  return JSON.stringify({ quando: new Date().toISOString(), stazioni: st, bergamo: bg, radar: rd, rotteNote });
+  return JSON.stringify({ quando: new Date().toISOString(), meteo: mt, stazioni: st, bergamo: bg, radar: rd, rotteNote });
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

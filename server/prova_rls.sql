@@ -81,6 +81,16 @@ insert into public.dati_pubblici(chiave,valore) values('prova_rls','1');
 select pg_temp.sono('cccccccc-0000-4000-8000-000000000003','c1c1c1c1-0000-4000-8000-000000000001'); set local role authenticated;
 do $$ begin if (select count(*) from public.copie)<>0 or (select count(*) from public.spese)<>0 then raise exception 'BUCO X copie'; end if; end $$; reset role;
 do $$ declare c bigint; begin select max(id) into c from public.copie; set local role authenticated; begin perform public.copia_ripristina(c); raise exception 'BUCO X ripristina'; exception when raise_exception then if sqlerrm like 'BUCO%' then raise; end if; end; end $$; reset role;
+-- errori dell'app: P scrive a nome suo, A legge e toglie, X e chi non è entrato non vedono niente
+select pg_temp.sono('bbbbbbbb-0000-4000-8000-000000000002','b1b1b1b1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin insert into public.guasti(id,testo) values('g1','prova'); insert into public.guasti(id,testo) values('g1','ancora') on conflict(archivio,id) do nothing;
+ begin insert into public.guasti(id,testo,chi) values('g2','falso','aaaaaaaa-0000-4000-8000-000000000001'); raise exception 'BUCO guasti a nome altrui'; exception when insufficient_privilege then null; end;
+ begin update public.guasti set testo='x'; raise exception 'BUCO guasti modificabili'; exception when insufficient_privilege then null; end; end $$; reset role;
+select pg_temp.sono('cccccccc-0000-4000-8000-000000000003','c1c1c1c1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin if (select count(*) from public.guasti)<>0 then raise exception 'BUCO X guasti'; end if; delete from public.guasti; end $$; reset role;
+set local role anon; do $$ begin perform 1 from public.guasti; raise exception 'BUCO anon guasti'; exception when insufficient_privilege then null; end $$; reset role;
+select pg_temp.sono('aaaaaaaa-0000-4000-8000-000000000001','a1a1a1a1-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ declare n int; begin if (select count(*) from public.guasti where testo='prova')<>1 then raise exception 'A non legge i guasti'; end if; delete from public.guasti; get diagnostics n=row_count; if n<>1 then raise exception 'A non toglie i guasti'; end if; end $$; reset role;
 -- P dal tablet scollega il suo telefono: il telefono non legge più, il tablet sì
 select pg_temp.sono('bbbbbbbb-0000-4000-8000-000000000002','b1b1b1b1-0000-4000-8000-000000000002'); set local role authenticated;
 do $$ begin if public.scollega('miei')<>1 then raise exception 'scollega miei'; end if; if (select count(*) from public.corse)=0 or (select count(*) from public.dati_pubblici where chiave='prova_rls')<>1 then raise exception 'il tablet non legge più'; end if; end $$; reset role;
