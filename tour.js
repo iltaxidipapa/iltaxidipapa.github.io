@@ -14,7 +14,7 @@ const Tour={
       ['oggi','.scena .casa','A fine giornata','Tocca <b>CASA</b>: vedi il conto della giornata e segni i km della sera.','oggi'],
       ['incassi','main .segmenti','Incassi',`${giu('Incassi')} Il conto del giorno, della settimana, del mese e dell’anno. Per correggere una corsa, toccala.`,'incassi'],
       ['dove','.palo,.dove>.foglio','Dove andare',`${giu('Dove')} Treni e aerei in arrivo, con le persone stimate verso i taxi. Tocca una freccia per vedere quali sono. Lo schermo qui resta acceso.`,'dove'],
-      ['dove','#citta','In città','Scioperi, partite e fiere dei prossimi giorni. Un concerto puoi aggiungerlo tu.','dove'],
+      ['dove','#citta','In città','Scioperi, partite, concerti e fiere dei prossimi giorni. Quello che manca puoi aggiungerlo tu.','dove'],
       ['mappa','#strati','La mappa',`${giu('Mappa')} Tocca questi tasti per vedere posteggi taxi, bagni e prezzi della benzina.`,'mappa'],
       ['mappa','#mappa','I tuoi posti','Tocca un punto della mappa per segnarlo: un bar, un bagno pulito, un’officina.','mappa'],
       ...(largo?[]:[['altro','.incroci','Tutto il resto','In basso, <b>Altro</b>. Da qui si aprono tutte le altre sezioni. Ecco le più utili.','altro']]),
