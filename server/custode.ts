@@ -36,6 +36,39 @@ async function partite() {
   // deno-lint-ignore no-explicit-any
   return (Object.values(out) as any[]).filter((p) => p.dal >= oggi).sort((a, b) => a.dal < b.dal ? -1 : 1);
 }
+// concerti nei cinque posti grandi. Rockol ha una pagina per luogo; il sito dell'Unipol Dome completa le date che mancano
+const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function concerti() {
+  const LUOGHI: [string, string, boolean][] = [["Unipol Dome, Santa Giulia", "concerti-unipol-dome-milano-v-mndx3lpkdpw", true], ["Unipol Forum, Assago", "concerti-unipol-forum-assago-milano-v-b9xr0lzrqy5", true], ["Stadio San Siro", "concerti-stadio-san-siro-milano-v-40pel0vexw3", false], ["Ippodromo Snai San Siro", "concerti-ippodromo-snai-san-siro-milano-v-79zdglp3r0b", false], ["Ippodromo La Maura", "concerti-mi-milano-ippodromo-snai-la-maura-via-lampugnano-95-v-lawgevnronm", false]];
+  const giorni: Record<string, { dal: string; luogo: string; chi: string[] }> = {}, oggi = giornoRoma();
+  for (const [luogo, pagina, sempre] of LUOGHI) {
+    let trovati = 0;
+    for (let n = 1; n <= 9; n++) {
+      await pausa(5000); // Rockol chiede almeno 5 secondi fra una pagina e l'altra
+      const r = await fetch(`https://www.rockol.it/${pagina}${n > 1 ? "?pag=" + n : ""}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(20000) });
+      if (r.status === 404 && n === 1) { await r.body?.cancel(); break; } // nessun concerto in programma
+      if (!r.ok) { await r.body?.cancel(); throw new Error("rockol " + r.status); }
+      const h = await r.text(); let qui = 0;
+      for (const m of h.matchAll(/title="Dettagli evento (\d{1,2}) ([a-z]+) (\d{4}) - '(.*?)' presso /g)) {
+        const mese = MESI.indexOf(m[2].slice(0, 3)); if (mese < 0) continue; qui++; trovati++;
+        const dal = `${m[3]}-${String(mese + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`, chi = pulisci(m[4]); if (dal < oggi) continue;
+        const g = giorni[dal + luogo] ??= { dal, luogo, chi: [] }; if (!g.chi.includes(chi)) g.chi.push(chi);
+      }
+      if (!qui || !new RegExp(`[?&;]pag=${n + 1}\\b`).test(h)) break;
+    }
+    if (sempre && !trovati) throw new Error("rockol: pagina cambiata (" + luogo + ")");
+  }
+  try {
+    const h = await (await prendi("https://unipoldome.it/events", 25000, { headers: { "Accept-Language": "it" } })).text(), luogo = LUOGHI[0][0], EN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    for (const m of h.matchAll(/<p\b[^>]*>\s*(\d{1,2}[^<]{3,40}20\d\d)\s*<\/p>\s*<h4\b[^>]*>([\s\S]*?)<\/h4>/gi)) {
+      const p = pulisci(m[1]).toLowerCase().split(/\s*[-–]\s*/), leggi = (s: string, d?: Date) => { const q = s.match(/(\d{1,2})(?:\s+([a-z]{3})[a-z]*)?(?:\s+(\d{4}))?/)!; const i = q[2] ? Math.max(MESI.indexOf(q[2]), EN.indexOf(q[2])) : d!.getUTCMonth(); return new Date(Date.UTC(q[3] ? +q[3] : d!.getUTCFullYear(), i, +q[1])); };
+      const fine = leggi(p[p.length - 1]), inizio = p.length > 1 ? leggi(p[0], fine) : fine; if (isNaN(+fine) || +fine - +inizio > 4 * 864e5 || inizio > fine) continue; // i periodi lunghi non dicono quali sere
+      for (let d = +inizio; d <= +fine; d += 864e5) { const dal = new Date(d).toISOString().slice(0, 10); if (dal >= oggi) giorni[dal + luogo] = { dal, luogo, chi: [pulisci(m[2])] }; }
+    }
+  } catch (e) { console.error("dome", String(e)); }
+  return Object.values(giorni).map((g) => ({ dal: g.dal, luogo: g.luogo, nome: g.chi.length === 1 ? g.chi[0] : g.chi.length === 2 ? `${g.chi[0]} con ${g.chi[1]}` : `${g.chi[0]} e altri` })).sort((a, b) => a.dal < b.dal ? -1 : 1);
+}
 // benzina self nell'area di Milano (Ministero delle Imprese, prezzi comunicati dai gestori)
 async function benzina() {
   const base = "https://www.mimit.gov.it/images/exportCSV/", [a, p] = await Promise.all(["anagrafica_impianti_attivi.csv", "prezzo_alle_8.csv"].map(async (f) => (await prendi(base + f, 60000)).text()));
@@ -82,6 +115,9 @@ Deno.serve(async () => {
   // chiunque può bussare, ma il giro si fa al massimo una volta ogni mezz'ora
   if (eta("giro", "controllato") < 0.5) return J({ fermo: true });
   await db.from("dati_pubblici").upsert({ chiave: "giro", controllato: new Date().toISOString(), aggiornato: new Date().toISOString(), falliti: 0 });
+  // i concerti vanno letti con calma (un minuto abbondante): il giro finisce lo stesso e loro arrivano dopo
+  // deno-lint-ignore no-explicit-any
+  if (eta("concerti") > 12) (globalThis as any).EdgeRuntime.waitUntil(segna("concerti", concerti, p.concerti));
   const esiti: Record<string, unknown> = {}, fai = async (k: string, f: () => Promise<unknown>) => { esiti[k] = await segna(k, f, p[k]); };
   await Promise.all([
     fai("scioperi", scioperi), fai("partite", partite), fai("benzina", benzina),
