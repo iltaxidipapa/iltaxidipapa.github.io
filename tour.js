@@ -9,6 +9,7 @@ const Tour={
       ['oggi',null,primo&&papa?'Ciao papà, ecco la tua app':'Il giro dell’app',`${primo&&papa?'Ti faccio vedere come funziona. Bastano due minuti, e puoi rifarlo quando vuoi.':'Vediamo come funziona e dove si trovano le cose.'}<br><br>Quest’app la usate in due, tu e ${a}: vedete le stesse cose e tutti e due potete aggiungere, correggere ed eliminare. Così, se serve, ${a} può ${papa?'aiutarti':'darti una mano'} anche da lontano.`],
       ['oggi','.ora-qui [data-a=corsa]','Segna una corsa','Finita la corsa, tocca qui. Scrivi quanto hai incassato e tocca come ti hanno pagato: è già salvata. Puoi anche fotografare lo scontrino e l’importo lo legge l’app.','oggi'],
       ['oggi','.velo','L’incasso è nascosto','Così il cliente non lo vede. Toccalo per vederlo: dopo mezzo minuto si copre di nuovo da solo.','oggi'],
+      ['oggi','.traduci','Cliente straniero','Tocca <b>Traduci</b>: si apre Google Traduttore. Lì tocca <b>Traduzione dal vivo</b> o <b>Conversazione</b>, scegli la lingua e parlate a turno: traduce lui.','oggi'],
       ['oggi','#meteo','Il tempo','Le previsioni a Milano. Toccale per leggerle in grande.','oggi'],
       ['oggi','#consiglio','Dove conviene andare','La freccia indica il posto dove stanno per arrivare più persone.','oggi'],
       ['oggi','.scena .casa','A fine giornata','Tocca <b>CASA</b>: vedi il conto della giornata e segni i km della sera.','oggi'],
