@@ -11,7 +11,7 @@ const Citta={
       const servono=data.filter(r=>r.aggiornato!==this.d[r.chiave]?.aggiornato&&r.chiave!=='giro').map(r=>r.chiave), pieni=servono.length?await sb.from('dati_pubblici').select('chiave,valore').in('chiave',servono):{data:[]}; if(pieni.error) throw pieni.error;
       for(const r of data){ const p=pieni.data.find(x=>x.chiave===r.chiave); if(p) nuovo=true; this.d[r.chiave]={...r,valore:p?p.valore:this.d[r.chiave]?.valore}; }
       this.quando=Date.now(); await Banca.scrivi({citta:this.d}); this.corre=null; return nuovo;
-    }catch(e){ console.warn('città',e); this.corre=null; return false; } })();
+    }catch(e){ console.warn('città',e); Guasti.segna('dati della città',e); this.corre=null; return false; } })();
     return this.corre;
   },
   v(k){ return this.d?.[k]?.valore||[]; },

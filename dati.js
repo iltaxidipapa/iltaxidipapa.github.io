@@ -101,8 +101,8 @@ const Dati={
       const {data:m,error:em}=await sb.from('messaggi').select('*').order('creato_il'); if(em) throw em;
       if(JSON.stringify(m)!==JSON.stringify(this.messaggi)){ this.messaggi=m; cambiato=true; await Banca.scrivi({[p+'messaggi']:m}); }
       await this._foto(p);
-      this.segno=segno; this.stato=this.errore?'errore':'ok';
-    }catch(e){ console.warn('sincronizzazione',e); this.stato=navigator.onLine?'errore':'offline'; }
+      this.segno=segno; this.stato=this.errore?'errore':'ok'; if(this.errore) Guasti.segna('invio dei dati',this.errore); Guasti.invia();
+    }catch(e){ console.warn('sincronizzazione',e); Guasti.segna('invio dei dati',e); this.stato=navigator.onLine?'errore':'offline'; }
     this.alCambio(!cambiato);
   },
   imp(k,d){ const v=(this.una('impostazioni','imp')||{valori:{}}).valori; return v&&k in v?v[k]:d; },
@@ -138,3 +138,24 @@ const Accesso={
   ricorda(si,u,password){ if(!si) return localStorage.removeItem('bs-nome'); localStorage.setItem('bs-nome',u); try{ if(password&&window.PasswordCredential) navigator.credentials.store(new PasswordCredential({id:u,password,name:'Il taxi di Papà'})).catch(()=>{}); }catch{} },
   async esci(){ Cassetto.removeItem('bs-utente'); localStorage.removeItem('bs-temp'); await sb.auth.signOut({scope:'local'}); await Banca.svuota(); }
 };
+// ---- errori: quello che si rompe su un dispositivo arriva ad Andrea da solo. Niente dati segnati, solo il messaggio tecnico
+const Guasti={
+  l:[], visti:new Set(), corre:false, quando:0,
+  coda(){ try{ return JSON.parse(localStorage.getItem('bs-guasti'))||[]; }catch{ return []; } },
+  // le cadute di rete non sono errori: in galleria succede
+  RETE:/failed to fetch|networkerror|load failed|network ?(error|request)|abort|time[d ]*out|resizeobserver|script error|connection/i,
+  segna(dove,e){ try{
+    const grezzo=String(e?.message||e||'').trim(); if(!grezzo||this.RETE.test(grezzo+' '+(e?.name||''))||!navigator.onLine) return;
+    const posto=String(e?.stack||'').split('\n').filter(r=>/\.js/.test(r)).slice(0,3).map(r=>(r.match(/([\w-]+\.js[^):]*:\d+:\d+)/)||[])[1]).filter(Boolean).join(' < ');
+    const testo=(grezzo.replace(/[^\s@]+@[^\s@]+/g,'…').replace(/"[^"]*"/g,m=>m.length>42?'"…"':m).replace(/\d{5,}/g,'…').slice(0,400)+(posto?' ('+posto+')':'')).slice(0,690);
+    const v=typeof VERSIONE==='undefined'?'':VERSIONE, pag=(dove+(typeof pagina==='undefined'?'':', '+pagina)).slice(0,60), u=navigator.userAgent, dispositivo=/iPad|Macintosh.*Mobile/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?(/Mobile/.test(u)?'Telefono Android':'Tablet Android'):'Computer';
+    let h=5381n; for(const c of [Dati.utente?.uid,v,dispositivo,pag,testo].join('|')) h=(h*33n^BigInt(c.codePointAt(0)))&0xffffffffffffffffn; const id=h.toString(36);
+    if(this.visti.has(id)) return; this.visti.add(id); const q=this.coda(); if(q.length>=20||q.some(x=>x.id===id)) return; q.push({id,quando:new Date().toISOString(),versione:v,pagina:pag,testo,dispositivo}); localStorage.setItem('bs-guasti',JSON.stringify(q)); this.invia();
+  }catch{} },
+  async invia(){ const q=this.coda(); if(!q.length||this.corre||!Dati.utente?.archivio||!navigator.onLine) return; this.corre=true; let fatto=false;
+    try{ const {error}=await sb.from('guasti').upsert(q,{onConflict:'archivio,id',ignoreDuplicates:true}); if(!error||/^(22|23)/.test(error.code||'')){ const dopo=this.coda().filter(x=>!q.some(y=>y.id===x.id)); dopo.length?localStorage.setItem('bs-guasti',JSON.stringify(dopo)):localStorage.removeItem('bs-guasti'); fatto=true; } }catch{} this.corre=false; if(fatto&&this.coda().length) this.invia(); },
+  async carica(){ if(Dati.utente?.ruolo!=='figlio'||!navigator.onLine||Date.now()-this.quando<6e5) return false; this.quando=Date.now(); try{ const {data,error}=await sb.from('guasti').select('id,chi,quando,versione,pagina,testo,dispositivo').order('quando',{ascending:false}).limit(50); if(error) return false; const cambia=JSON.stringify(data)!==JSON.stringify(this.l); this.l=data; return cambia; }catch{ return false; } },
+  async visto(){ const ids=this.l.map(x=>x.id); const {error}=await sb.from('guasti').delete().in('id',ids); if(!error) this.l=[]; return !error; }
+};
+addEventListener('error',e=>{ if(e.filename&&!e.filename.startsWith(location.origin)) return; if(e.error||e.message) Guasti.segna('app',e.error||e.message); });
+addEventListener('unhandledrejection',e=>Guasti.segna('app',e.reason));

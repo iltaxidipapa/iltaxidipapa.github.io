@@ -46,7 +46,7 @@ function attivaFoto(form,tipo,nome){
   box.querySelectorAll('[data-foto]').forEach(i=>i.onchange=async()=>{ const f=i.files[0]; i.value=''; if(!f) return; const io_=++giro; es.className='esito'; es.textContent='Preparo la foto';
     try{ const b=await Scontrino.allegato(f); if(io_!==giro) return; F.nuova=b; F.tolta=false; mostra(b); }catch{ es.textContent='Questa foto non si apre. Prova a scattarla di nuovo.'; return; }
     es.textContent='Leggo lo scontrino. La prima volta ci vuole un po’ di più.';
-    let r; try{ r=await Scontrino.leggi(f,tipo); }catch(e){ console.warn('lettura',e); if(io_===giro) es.textContent='La foto è allegata, ma ora non riesco a leggerla. Scrivi tu i dati.'; return; }
+    let r; try{ r=await Scontrino.leggi(f,tipo); }catch(e){ (console.warn('lettura',e),Guasti.segna('lettura scontrino',e)); if(io_===giro) es.textContent='La foto è allegata, ma ora non riesco a leggerla. Scrivi tu i dati.'; return; }
     if(io_!==giro||!form.isConnected) return; const messi=[]; form.querySelectorAll('.letto').forEach(e=>e.classList.remove('letto'));
     for(const [k,et] of [['importo','importo'],['litri','litri'],['g','giorno'],['o','ora']]){ const e=form.elements[k]; if(!e||r[k]==null) continue; if(e.value!==base[k]&&!e.dataset.auto) continue; e.value=typeof r[k]==='number'?r[k].toFixed(2).replace('.',','):r[k]; e.dataset.auto=1; e.classList.add('letto'); e.addEventListener('input',()=>{ delete e.dataset.auto; e.classList.remove('letto'); },{once:true}); messi.push(et); }
     if(messi.includes('giorno')||messi.includes('ora')) form.querySelector('details')?.setAttribute('open','');

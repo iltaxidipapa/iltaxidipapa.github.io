@@ -218,3 +218,6 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--testo);box-shadow:inset 0 0
 :root[data-testo=massimo] .astro.buio{top:.6rem}
 @media(min-width:900px){.giornata{overflow-x:clip}.corsia>.atmosfera{right:auto;width:calc(100vw - 14rem)}}
 .ingresso>.atmosfera{max-width:none}
+/* dopo mezzo minuto il cielo si ferma: la batteria ringrazia. Riparte cambiando schermata o riaprendo l'app */
+:root.fermo .atmosfera *{animation-play-state:paused!important;will-change:auto!important}:root.fermo .lampo{animation:none!important}
+@media(min-width:1080px){.dove .lati{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.8rem;align-items:start}.dove #citta>h2{margin-top:.5rem}}
