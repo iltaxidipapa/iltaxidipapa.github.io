@@ -3,20 +3,22 @@
 const SB_URL='https://jdswnrlwwhccaprgiutj.supabase.co', SB_KEY='sb_publishable_KWzIo5a3H7RZccitbKnG_Q_pD5aG1Tc', DOMINIO='@iltaxidipapa.github.io';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'bs-sessione'}});
 const COLONNE={
-  corse:{quando:null,importo:0,metodo:'contanti',nota:null,giornata:null,foto:null},
+  corse:{quando:null,importo:0,metodo:'contanti',nota:null,giornata:null,foto:null,pagato_il:null},
   rifornimenti:{quando:null,importo:0,litri:null,km:null,pieno:true,nota:null,foto:null},
   km_giorni:{giorno:null,mattina:null,sera:null,nota:null},
   note:{giorno:null,ora:null,testo:'',fatto:false},
   luoghi:{nome:'',tipo:'Altro',lat:0,lng:0,indirizzo:null,nota:null},
   interventi:{giorno:null,tipo:'',descrizione:null,km:null,officina:null,costo:null},
-  scadenze:{nome:'',giorno:null,ogni_mesi:null,nota:null},
+  scadenze:{nome:'',giorno:null,ogni_mesi:null,nota:null,km:null,ogni_km:null},
   radiotaxi:{titolo:'',telefono:null,testo:null},
+  spese:{giorno:null,tipo:'',importo:0,nota:null},
+  eventi:{nome:'',luogo:null,dal:null,al:null,ora:null,nota:null},
   code:{quando:null,luogo:'',livello:'normale'},
   impostazioni:{valori:{}}
 };
 const TABELLE=Object.keys(COLONNE);
 // campi obbligatori per l'archivio: ci devono essere sempre quando una riga nasce
-const SERVONO={corse:['quando','importo','metodo'],rifornimenti:['quando','importo'],km_giorni:['giorno'],note:['giorno','testo'],luoghi:['nome','tipo','lat','lng'],interventi:['giorno','tipo'],scadenze:['nome'],radiotaxi:['titolo'],code:['quando','luogo','livello'],impostazioni:['valori']};
+const SERVONO={corse:['quando','importo','metodo'],rifornimenti:['quando','importo'],km_giorni:['giorno'],note:['giorno','testo'],luoghi:['nome','tipo','lat','lng'],interventi:['giorno','tipo'],scadenze:['nome'],radiotaxi:['titolo'],spese:['giorno','tipo','importo'],eventi:['nome','dal'],code:['quando','luogo','livello'],impostazioni:['valori']};
 const Banca={
   db:null,
   apri(){ return this.db||(this.db=new Promise((ok,no)=>{ const r=indexedDB.open('buona-strada',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); })); },
@@ -25,7 +27,7 @@ const Banca={
   async svuota(){ const d=await this.apri(); return new Promise(ok=>{ const t=d.transaction('kv','readwrite'); t.objectStore('kv').clear(); t.oncomplete=()=>ok(); }); }
 };
 const Dati={
-  utente:null, t:{}, coda:{}, codaFoto:{}, cursore:{}, messaggi:[], stato:'ok', errore:'', alCambio:()=>{}, _giro:null,
+  utente:null, t:{}, coda:{}, codaFoto:{}, cursore:{}, messaggi:[], stato:'ok', errore:'', alCambio:()=>{}, alFuori:()=>{}, _giro:null,
   async apri(u){
     this.utente=u; this.segno=null; this._visto=false; const p=u.uid+':';
     for(const t of TABELLE) this.t[t]=(await Banca.leggi(p+t))||{};
@@ -59,8 +61,9 @@ const Dati={
     const p=u.uid+':'; let cambiato=false;
     try{
       const {data:{session}}=await sb.auth.getSession();
-      if(!session||session.user.id!==u.uid){ this.stato='offline'; this.alCambio(true); return; }
-      this.errore='';
+      if(!session||session.user.id!==u.uid){ if(await this.scollegato()) return; this.stato='offline'; this.alCambio(true); return; }
+      this.errore=''; const mia=sessioneDi(session.access_token); if(mia) localStorage.setItem('bs-sess',mia);
+      if(!this._visto&&await this.leggiSegno()==='scollegato') return await this.fuori();
       if(!this._visto||!u.archivio||!u.altro){ await this.profilo(u); this._visto=true; }
       for(const t of TABELLE){
         const k=Object.keys(this.coda).filter(x=>x.startsWith(t+'|')), tutti=Object.keys(COLONNE[t]), gruppi={}; if(!k.length) continue;
@@ -77,7 +80,7 @@ const Dati={
         for(const {campi,righe} of Object.values(gruppi)) for(let i=0;i<righe.length;i+=200){ const blocco=righe.slice(i,i+200); if(await metti(blocco,campi)) for(const x of blocco){ const e=await metti([x],campi); if(e) this.errore=e.message; } }
         await Banca.scrivi({[p+'coda']:this.coda});
       }
-      const segno=await this.leggiSegno();
+      const segno=await this.leggiSegno(); if(segno==='scollegato') return await this.fuori();
       for(const t of TABELLE){
         const da=this.cursore[t]?new Date(new Date(this.cursore[t]).getTime()-60000).toISOString():'2000-01-01T00:00:00Z'; let i=0, max=this.cursore[t]||'', mod=false;
         for(;;){
@@ -103,9 +106,13 @@ const Dati={
     Object.assign(u,{username:io.username,nome:io.nome,ruolo:io.ruolo,archivio:io.archivio,altro:altro?altro.nome:null}); localStorage.setItem('bs-utente',JSON.stringify(u)); return u; },
   // ogni pochi secondi una domanda leggerissima: l'altro ha segnato qualcosa? Solo se sì si scaricano i dati
   segno:null,
+  // dispositivo scollegato da lontano (telefono perso): si cancella tutto quello che c'è qui sopra
+  async scollegato(){ const s=localStorage.getItem('bs-sess'); if(!s||!navigator.onLine) return false; try{ const {data,error}=await sb.rpc('scollegato',{s}); if(!error&&data===true){ await this.fuori(); return true; } }catch{} return false; },
+  async fuori(){ if(this._fuori) return; this._fuori=true; this.utente=null; localStorage.clear(); await Accesso.esci().catch(()=>{}); localStorage.clear(); this._fuori=false; this.alFuori(); },
   async leggiSegno(){ const {data,error}=await sb.rpc('segno'); return error?null:data; },
-  async guarda(){ if(this._giro||!this.utente?.archivio||!navigator.onLine) return; try{ const s=await this.leggiSegno(); if(s!==null&&s!==this.segno) await this.sincronizza(); }catch{} }
+  async guarda(){ if(this._giro||!this.utente?.archivio||!navigator.onLine) return; try{ const s=await this.leggiSegno(); if(s==='scollegato') return await this.fuori(); if(s!==null&&s!==this.segno) await this.sincronizza(); }catch{} }
 };
+const sessioneDi=t=>{ try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).session_id||null; }catch{ return null; } };
 const Accesso={
   async entra(username,password){
     const {data,error}=await sb.auth.signInWithPassword({email:username.trim().toLowerCase()+DOMINIO,password});
