@@ -56,6 +56,5 @@ const Dove={
     const punti=x=>x.ok?x.taxi*(x.km==null?1:1/(1+x.km*1.3/18)):-1;
     return out.sort((a,b)=>punti(b)-punti(a));
   },
-  livello(x){ return !x.ok?'nd':x.taxi>=45?'alta':x.taxi>=16?'media':'bassa'; }
 };
 const tondo=n=>n<10?Math.round(n):n<100?Math.round(n/5)*5:Math.round(n/50)*50;

@@ -88,3 +88,4 @@ label.campo,fieldset{display:block;margin:0 0 .9rem;font-weight:700;border:0;pad
 @media(max-width:350px){.due{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:su .18s ease-out}@keyframes su{from{transform:translateY(2rem);opacity:.4}}}
 .casella{width:1.7rem;height:1.7rem;border:2px solid var(--tenue);border-radius:.3rem;display:grid;place-items:center}
+.proposta .leaflet-popup-content-wrapper,.proposta .leaflet-popup-tip{background:var(--foglio);color:var(--testo);border-radius:.5rem}.proposta .leaflet-popup-content{margin:.7rem;font:400 1rem/1.35 Atkinson,sans-serif}
