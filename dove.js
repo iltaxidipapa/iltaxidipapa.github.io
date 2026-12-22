@@ -38,19 +38,19 @@ const Dove={
       let arrivi=[], ok=true;
       if(L.tipo==='treno'){
         const s=this.dati.stazioni.find(x=>x.id===id); ok=!!(s&&s.ok);
-        arrivi=(s?s.treni:[]).filter(t=>!t.canc).map(t=>{ const [n,q,et]=stimaTreno(t); return {min:this.minutiA(t.ora,adesso)+t.rit,ora:t.ora,rit:t.rit,da:t.da,det:et+' '+t.num,bin:t.bin,persone:n*L.peso,taxi:n*L.peso*q}; });
+        arrivi=(s?s.treni:[]).map(t=>{ const [n,q,et]=stimaTreno(t); return {canc:t.canc,lunga:!/Regionale|Suburbano|Malpensa/.test(et),min:this.minutiA(t.ora,adesso)+t.rit,ora:t.ora,rit:t.rit,da:t.da,det:et+' '+t.num,bin:t.bin,persone:n*L.peso,taxi:n*L.peso*q}; });
       }else if(id==='BGY'){
         ok=this.dati.bergamo.ok;
-        arrivi=this.dati.bergamo.voli.filter(v=>!v.canc).map(v=>({min:Math.round((new Date(v.stima)-adesso)/60000),ora:v.prev.slice(11,16),rit:Math.max(0,Math.round((new Date(v.stima)-new Date(v.prev))/60000)),da:v.da,det:v.volo,persone:v.posti*.88,taxi:v.posti*.88*L.quota}));
+        arrivi=this.dati.bergamo.voli.map(v=>({canc:v.canc,min:Math.round((new Date(v.stima)-adesso)/60000),ora:v.prev.slice(11,16),rit:Math.max(0,Math.round((new Date(v.stima)-new Date(v.prev))/60000)),da:v.da,det:v.volo,persone:v.posti*.88,taxi:v.posti*.88*L.quota}));
       }else{
         ok=this.dati.radar.ok;
         arrivi=(this.dati.radar.v[id]||[]).map(v=>({min:Math.round(v.min-eta),da:v.da||'Provenienza non nota',det:v.volo,forse:!v.certo,persone:v.posti*.82,taxi:v.posti*.82*L.quota}));
       }
       arrivi=arrivi.map(a=>({...a,fuori:a.min+L.uscita})).sort((a,b)=>a.fuori-b.fuori);
-      const vicini=arrivi.filter(a=>a.fuori>=-8&&a.fuori<=this.finestra), som=k=>vicini.reduce((s,a)=>s+a[k],0);
+      const vicini=arrivi.filter(a=>!a.canc&&a.fuori>=-8&&a.fuori<=this.finestra), som=k=>vicini.reduce((s,a)=>s+a[k],0);
       // momento migliore: i 15 minuti con più persone in uscita
       let picco=null,mx=0; for(const a of vicini){ const v=vicini.filter(b=>b.fuori>=a.fuori&&b.fuori<a.fuori+15).reduce((s,b)=>s+b.taxi,0); if(v>mx+.01){mx=v;picco=a.fuori;} }
-      out.push({id,...L,ok,arrivi:arrivi.filter(a=>a.fuori>=-8),n:vicini.length,persone:som('persone'),taxi:som('taxi'),picco,km:this.dist(L)});
+      out.push({id,...L,ok,arrivi:arrivi.filter(a=>a.min>=-10).sort((a,b)=>a.min-b.min),n:vicini.length,persone:som('persone'),taxi:som('taxi'),picco,km:this.dist(L)});
     }
     // a parità di richiesta conviene il posto vicino
     const punti=x=>x.ok?x.taxi*(x.km==null?1:1/(1+x.km*1.3/18)):-1;

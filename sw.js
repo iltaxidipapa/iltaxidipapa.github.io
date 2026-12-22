@@ -1,9 +1,11 @@
 // L'app si apre anche senza rete; con la rete prende sempre l'ultima versione
-const C='bs-3', F=['./','index.html','stile.css','app.js','dati.js','dove.js','supabase.js','leaflet.js','leaflet.css','overpass.woff2','atkinson.woff2','manifest.json','icona-192.png'];
+const C='bs-4', F=['./','index.html','stile.css','app.js','dati.js','dove.js','auto.js','supabase.js','leaflet.js','leaflet.css','overpass.woff2','atkinson.woff2','manifest.json','icona-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x.startsWith('bs-')).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='bs-foto'&&x.startsWith('bs-')).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
-  const u=new URL(e.request.url); if(e.request.method!=='GET'||u.origin!==location.origin) return;
+  const u=new URL(e.request.url);
+  if(e.request.method==='GET'&&u.host==='thumb.wikimedia.org') return e.respondWith((async()=>{ const c=await caches.open('bs-foto'), v=await c.match(u.href); if(v) return v; const r=await fetch(u.href,{mode:'cors',credentials:'omit'}).catch(()=>null); if(!r) return fetch(e.request); if(r.ok) c.put(u.href,r.clone()); return r; })());
+  if(e.request.method!=='GET'||u.origin!==location.origin) return;
   e.respondWith((async()=>{
     const c=await caches.open(C), chiave=u.pathname.endsWith('/')?'./':e.request;
     const rete=fetch(e.request,{cache:'no-cache'}).then(r=>{ if(r.ok) c.put(chiave,r.clone()); return r; });
