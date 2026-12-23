@@ -5,7 +5,7 @@ const SCALI: Record<string, [number, number]> = { LIN: [45.4497, 9.2783], MXP: [
 const POSTI: Record<string, number> = { A318: 132, A319: 150, A320: 180, A20N: 183, A321: 215, A21N: 225, B738: 189, B38M: 193, B739: 189, B737: 145, E190: 100, E195: 120, E290: 106, E295: 134, E170: 76, E75L: 82, E75S: 80, BCS1: 125, BCS3: 145, CRJ9: 90, CRJX: 100, AT72: 70, AT76: 70, AT75: 70, DH8D: 78, A332: 270, A333: 300, A339: 290, A359: 320, A35K: 360, A388: 500, B763: 220, B764: 240, B772: 310, B77L: 300, B77W: 360, B788: 240, B789: 290, B78X: 320, B752: 190 };
 const UA = { "User-Agent": "BuonaStrada/1.0 (uso personale)" };
 const prendi = (u: string, o: RequestInit = {}) => fetch(u, { ...o, headers: { ...UA, ...(o.headers || {}) }, signal: AbortSignal.timeout(9000) });
-const pulisci = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const pulisci = (s: string) => s.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&([aeiou])(grave|acute);/gi, (_, l, k) => (l + (k.toLowerCase() === "grave" ? "\u0300" : "\u0301")).normalize("NFC")).replace(/&[rl]squo;/g, "’").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const alt = (s: string) => pulisci((s.match(/alt\s*=\s*"([^"]*)"/i) || s.match(/alt\s*=\s*'([^']*)'/i) || [, ""])[1]!);
 const celle = (r: string) => [...r.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => m[1]);
 const righe = (h: string) => [...h.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => m[1]);
@@ -91,10 +91,48 @@ async function meteo() {
   catch (e) { console.error("meteo", String(e)); linate.t = Date.now() - 360000; }
   return linate.v;
 }
+// metro (ATM) e strade intorno a Milano (notiziario CCISS del Ministero): si leggono al massimo ogni 3 minuti, gli avvisi ATM ogni ora
+const ATM = "https://www.atm.it", MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+function leggiMetro(h: string) {
+  const linee = [...h.matchAll(/StatusLinee_lb_(M\d)_Stato"[^>]*>([^<]*)/g)].map((m) => [m[1], pulisci(m[2])]).filter((x) => x[1]);
+  if (linee.length < 3) throw new Error("ATM: pagina cambiata");
+  return { linee, nota: pulisci((h.match(/StatusLinee_Messaggio"[^>]*>([\s\S]*?)<\/tr>/) || [, ""])[1]!).slice(0, 220) };
+}
+function leggiAvvisi(h: string, oggi: string) {
+  const d = (x: string) => x.split("/").reverse().join("-");
+  return [...h.matchAll(/Infomobilita-Titolo"><a href="([^"]+)">([\s\S]*?)<\/a>[\s\S]*?Infomobilita-DataScadenza">\s*([\d/]*)/g)].map((m) => ({ u: m[1], t: pulisci(m[2]).replace(/\.$/, ""), al: d(m[3]) }))
+    .filter((a) => (!a.al || a.al >= oggi) && !/scale mobili|ascensor/i.test(a.t) && !/^(bus|tram|filobus|linee? \d)/i.test(a.t) && /chiu[sd]|strade|\bM[1-5]\b|metro/i.test(a.t)).slice(0, 4).map((a) => ({ t: a.t, u: a.u.startsWith("/") ? ATM + a.u : a.u }));
+}
+// delle autostrade lunghe interessa solo il pezzo vicino a Milano o verso gli aeroporti
+const TRATTI: [RegExp, RegExp | null][] = [[/^(A50|A51|A52|A58)\b|^milano\b|tangenziale (est|ovest|nord)/i, null], [/^A4\b/, /milano|cormano|sesto|monza|agrate|cavenago|trezzo|capriate|dalmine|bergamo|arluno|marcallo|boffalora|\brho\b|pero|certosa|cinisello/i], [/^A8\b/, /milano|lainate|legnano|origgio|castellanza|busto|gallarate|malpensa|\brho\b|fiera/i], [/^A9\b/, /lainate|saronno|origgio|uboldo|turate/i], [/^A7\b/, /milano|assago|binasco|bereguardo/i], [/^A1 /, /milano (sud|san donato)|san donato|melegnano|san giuliano|\blodi\b|a50|a51|a58/i], [/^SS ?(336|33|36|35)\b/i, /milano|malpensa|monza|cinisello|sesto|\brho\b|lissone|busto|somma/i]];
+const VIA = /chius|incident|blocca|\bcod[ae]\b/i;
+function leggiStrade(x: string, ora = new Date()) {
+  const roma = (d: Date) => d.toLocaleString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 16).replace(" ", "T"), adesso = roma(ora), out: { via: string; che: string; g: number; q: string }[] = [];
+  for (const i of x.split("<item>").slice(1)) {
+    const t = pulisci((i.match(/<title>([\s\S]*?)<\/title>/) || [, ""])[1]!), q = (i.match(/<dc:date>([^<]+)/) || [, ""])[1]!;
+    let c = pulisci(pulisci((i.match(/<description>([\s\S]*?)<\/description>/) || [, ""])[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">"))).replace(/\(Fonte:.*$/i, "").trim(); if (c.startsWith(t)) c = c.slice(t.length).trim();
+    const r = TRATTI.find((y) => y[0].test(t)), verso = c.split(/ in direzione /i), dove = verso[0]; if (!r || (r[1] && !r[1].test(dove)) || !VIA.test(dove)) continue;
+    // «dalle 23:00 del 30 alle 01:00 del 31 dicembre 2026»: finita si toglie; senza una fine, dopo tre ore si dà per passata
+    const fine = c.match(/ alle (\d\d:\d\d) del (\d{1,2}) ([a-zà]+)(?: (\d{4}))?/i), chiusa = /chius/i.test(dove);
+    if (fine) { const m = MESI.indexOf(fine[3].toLowerCase()) + 1; if (m && `${fine[4] || adesso.slice(0, 4)}-${String(m).padStart(2, "0")}-${fine[2].padStart(2, "0")}T${fine[1]}` < adesso) continue; }
+    else if (q && ora.getTime() - Date.parse(q) > (chiusa ? 24 : 3) * 36e5) continue;
+    c = c.replace(/ dalle \d\d:\d\d del \d{1,2} [a-zà]+ \d{4}(?! alle)/i, "").replace(/ a Svincolo /g, " allo svincolo ").replace(/(Svincolo|Allacciamento) /g, "").replace(/ causa /g, " per ").replace(/ in direzione /g, ", verso ").replace(/ 20\d\d\b/g, "").replace(/\bV\.?\s?Le\b/gi, "viale").replace(/\s+,/g, ",");
+    out.push({ via: t.replace(/ Di Milano$/i, ""), che: c.charAt(0).toUpperCase() + c.slice(1), g: chiusa ? 0 : /blocca|incident/i.test(dove) ? 1 : 2, q });
+  }
+  const visti = new Set<string>(); return out.sort((a, b) => a.g - b.g || (a.q < b.q ? 1 : -1)).filter((e) => { const k = e.via + e.che; if (visti.has(k)) return false; visti.add(k); return true; }).slice(0, 8);
+}
+let citta: { t: number; v: Record<string, unknown> } = { t: 0, v: {} }, avvisi: { t: number; v: unknown[] } = { t: 0, v: [] };
+async function strada() {
+  if (Date.now() - citta.t < 180000) return citta.v;
+  const testo = async (u: string) => { const r = await prendi(u); if (!r.ok) throw new Error(new URL(u).hostname + " " + r.status); return r.text(); }, o = <T>(p: Promise<T>) => p.catch((e) => { console.error("strada", String(e)); return null; });
+  const [metro, strade] = await Promise.all([o(testo(ATM + "/it/Pagine/default.aspx").then(leggiMetro)), o(testo("https://www.cciss.it/rss?rsstype=traffic").then((x) => { if (!x.includes("<item>")) throw new Error("CCISS: vuoto"); return leggiStrade(x); })),
+    Date.now() - avvisi.t < 36e5 ? null : o(testo(ATM + "/it/ViaggiaConNoi/InfoTraffico/").then((h) => { avvisi = { t: Date.now(), v: leggiAvvisi(h, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })) }; }))]);
+  citta = { t: Date.now(), v: { metro, strade, avvisi: avvisi.v } }; return citta.v;
+}
 const buoni: Record<string, { t: number; treni: unknown[] }> = {};
 let memo: { t: number; p: Promise<string> } | null = null;
 async function tutto() {
-  const [st, bg, rd, mt] = await Promise.all([
+  const [st, bg, rd, mt, sd] = await Promise.all([
     Promise.all(STAZIONI.map(async ([id, p]) => { 
       for (let n = 0; n < 2; n++) try { const treni = await stazione(p); buoni[id] = { t: Date.now(), treni }; return { id, ok: true, treni }; } catch (e) { console.error(id, String(e)); }
       const b = buoni[id]; return b && Date.now() - b.t < 900000 ? { id, ok: true, treni: b.treni } : { id, ok: false, treni: [] };
@@ -102,8 +140,9 @@ async function tutto() {
     bergamo().then((voli) => ({ ok: true, voli })).catch((e) => { console.error(e); return { ok: false, voli: [] }; }),
     radar().then((v) => ({ ok: true, v })).catch((e) => { console.error(e); return { ok: false, v: { LIN: [], MXP: [], BGY: [] } as Record<string, unknown[]> }; }),
     meteo(),
+    strada(),
   ]);
-  return JSON.stringify({ quando: new Date().toISOString(), meteo: mt, stazioni: st, bergamo: bg, radar: rd, rotteNote });
+  return JSON.stringify({ quando: new Date().toISOString(), meteo: mt, strada: sd, stazioni: st, bergamo: bg, radar: rd, rotteNote });
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

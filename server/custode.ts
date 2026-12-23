@@ -65,6 +65,100 @@ async function concerti() {
   for (const [pagina, luogo] of [["milano-san-siro_55", "Stadio San Siro"], ["milano-ippodromo-snai_391", "Ippodromo Snai San Siro"], ["milano-ippodromo-snai-la-maura_857", "Ippodromo La Maura"]]) for (const [d, n] of await bus(pagina)) metti(d, n, luogo);
   return Object.values(giorni).sort((a, b) => a.dal < b.dal ? -1 : 1);
 }
+// fiere: il calendario ufficiale della Regione (open data, aggiornato ogni settimana) comanda sulle date. SEME è l'elenco fatto a mano per il 2027 (decreto 12526 del 25/9/2026 e siti degli organizzatori): restano le settimane della moda, le corse e quello che la Regione non elenca
+const SEME: [string, string, string, string][] = [
+  ["Settimana della moda uomo", "Milano, in tutta la città", "2027-01-15", "2027-01-19"],
+  ["PTE, promozione e stampa", "Fiera Rho", "2027-01-20", "2027-01-22"],
+  ["Milano Home", "Fiera Rho", "2027-01-21", "2027-01-24"],
+  ["Quick & More", "Fiera Rho", "2027-01-21", "2027-01-24"],
+  ["Milano Unica, tessuti", "Fiera Rho", "2027-02-02", "2027-02-04"],
+  ["MIDO, occhiali", "Fiera Rho", "2027-02-06", "2027-02-08"],
+  ["BIT, turismo", "Fiera Rho", "2027-02-09", "2027-02-11"],
+  ["Myplant & Garden, verde", "Fiera Rho", "2027-02-17", "2027-02-19"],
+  ["Fashion & Jewels", "Fiera Rho", "2027-02-20", "2027-02-22"],
+  ["Sì Sposaitalia", "Fiera Rho", "2027-02-20", "2027-02-22"],
+  ["The One Milano", "Fiera Rho", "2027-02-20", "2027-02-22"],
+  ["MICAM, scarpe", "Fiera Rho", "2027-02-21", "2027-02-23"],
+  ["MIPEL, borse", "Fiera Rho", "2027-02-21", "2027-02-23"],
+  ["Lineapelle", "Fiera Rho", "2027-02-23", "2027-02-25"],
+  ["Settimana della moda donna", "Milano, in tutta la città", "2027-02-23", "2027-03-01"],
+  ["White Milano, moda", "Milano", "2027-02-25", "2027-02-28"],
+  ["Seaquip", "Fiera Rho", "2027-03-03", "2027-03-05"],
+  ["Esxence, profumi", "Milano", "2027-03-03", "2027-03-06"],
+  ["Fa’ la cosa giusta!", "Fiera Rho", "2027-03-05", "2027-03-07"],
+  ["Go International", "Milano", "2027-03-10", "2027-03-11"],
+  ["MIA Fair, fotografia", "Milano", "2027-03-18", "2027-03-21"],
+  ["Stramilano, strade chiuse", "Duomo, Castello", "2027-03-21", "2027-03-21"],
+  ["Milano Marathon, strade chiuse", "Milano, in tutta la città", "2027-04-04", "2027-04-04"],
+  ["Heat Pump Technologies", "Milano", "2027-04-07", "2027-04-08"],
+  ["Miart, arte", "Milano", "2027-04-09", "2027-04-11"],
+  ["Fuorisalone, Design Week", "Milano, in tutta la città", "2027-04-12", "2027-04-18"],
+  ["Salone del Mobile", "Fiera Rho", "2027-04-13", "2027-04-18"],
+  ["Superstudio Design", "Milano", "2027-04-19", "2027-04-25"],
+  ["Netcomm Forum", "Milano", "2027-04-21", "2027-04-22"],
+  ["Toys & Baby Milano", "Milano", "2027-05-09", "2027-05-10"],
+  ["Packaging Première", "Milano", "2027-05-11", "2027-05-13"],
+  ["Issa Pulire", "Fiera Rho", "2027-05-11", "2027-05-13"],
+  ["Made in Steel", "Fiera Rho", "2027-05-11", "2027-05-13"],
+  ["Lamiera", "Fiera Rho", "2027-05-11", "2027-05-14"],
+  ["Best Wine Stars", "Milano", "2027-05-15", "2027-05-17"],
+  ["Print4All, stampa", "Fiera Rho", "2027-05-25", "2027-05-28"],
+  ["Mapic Italy", "Fiera Rho", "2027-05-26", "2027-05-27"],
+  ["Settimana della moda uomo", "Milano, in tutta la città", "2027-06-18", "2027-06-22"],
+  ["White Resort", "Milano", "2027-06-19", "2027-06-21"],
+  ["Milano Unica, tessuti", "Fiera Rho", "2027-07-06", "2027-07-08"],
+  ["Fashion & Jewels", "Fiera Rho", "2027-09-11", "2027-09-14"],
+  ["MICAM, scarpe", "Fiera Rho", "2027-09-11", "2027-09-14"],
+  ["MIPEL, borse", "Fiera Rho", "2027-09-11", "2027-09-14"],
+  ["Lineapelle", "Fiera Rho", "2027-09-14", "2027-09-16"],
+  ["Simac", "Fiera Rho", "2027-09-14", "2027-09-16"],
+  ["Filo, filati", "Fiera Rho", "2027-09-15", "2027-09-16"],
+  ["Settimana della moda donna", "Milano, in tutta la città", "2027-09-21", "2027-09-27"],
+  ["Bricoday", "Fiera Rho", "2027-09-22", "2027-09-23"],
+  ["White Milano, moda", "Milano", "2027-09-23", "2027-09-26"],
+  ["Salone Franchising", "Milano", "2027-09-30", "2027-10-02"],
+  ["Plug-Mi", "Milano", "2027-10-02", "2027-10-03"],
+  ["EMO Milano, macchine utensili", "Fiera Rho", "2027-10-04", "2027-10-08"],
+  ["Abilmente Autunno", "Milano", "2027-10-21", "2027-10-24"],
+  ["Racquet Trend Expo", "Fiera Rho", "2027-10-22", "2027-10-24"],
+  ["HostMilano, ospitalità", "Fiera Rho", "2027-10-22", "2027-10-26"],
+  ["Golosaria", "Fiera Rho", "2027-10-23", "2027-10-25"],
+  ["MJW, gioielli", "Milano", "2027-10-23", "2027-10-25"],
+  ["Viscom, comunicazione", "Milano", "2027-10-27", "2027-10-28"],
+  ["NetZero Milan", "Milano", "2027-10-27", "2027-10-28"],
+  ["Business Expo", "Milano", "2027-10-27", "2027-10-28"],
+  ["Smau", "Milano", "2027-11-02", "2027-11-03"],
+  ["Amart, antiquariato", "Milano", "2027-11-03", "2027-11-07"],
+  ["EICMA, moto", "Fiera Rho", "2027-11-09", "2027-11-14"],
+  ["Vitrum, vetro", "Fiera Rho", "2027-11-16", "2027-11-19"],
+  ["Sicurezza", "Fiera Rho", "2027-11-17", "2027-11-19"],
+  ["Made Expo", "Fiera Rho", "2027-11-17", "2027-11-20"],
+  ["Smart Building", "Fiera Rho", "2027-11-17", "2027-11-19"],
+  ["Milan Games Week & Cartoomics", "Fiera Rho", "2027-11-26", "2027-11-28"],
+  ["L’Artigiano in Fiera", "Fiera Rho", "2027-12-04", "2027-12-12"],
+];
+const NOMI: [RegExp, string][] = [[/^PTE|promotiontrade/i, "PTE, promozione e stampa"], [/quick/i, "Quick & More"], [/milano home/i, "Milano Home"], [/milano unica/i, "Milano Unica, tessuti"], [/^mido\b/i, "MIDO, occhiali"], [/^bit\b/i, "BIT, turismo"], [/myplant/i, "Myplant & Garden, verde"], [/fashion.*jewels/i, "Fashion & Jewels"], [/sposaitalia/i, "Sì Sposaitalia"], [/the ?one ?milano/i, "The One Milano"], [/^micam/i, "MICAM, scarpe"], [/^mipel/i, "MIPEL, borse"], [/^filo\b/i, "Filo, filati"], [/lineapelle/i, "Lineapelle"], [/simac/i, "Simac"], [/esxence/i, "Esxence, profumi"], [/^seaquip/i, "Seaquip"], [/cosa giusta/i, "Fa’ la cosa giusta!"], [/grandi cammini/i, "Fa’ la cosa giusta!"], [/go international/i, "Go International"], [/^mia fair/i, "MIA Fair, fotografia"], [/heat pump/i, "Heat Pump Technologies"], [/^miart/i, "Miart, arte"], [/salone internazionale del (mobile|complemento)|euroluce|workplace|eurocucina|bagno/i, "Salone del Mobile"], [/superstudio design/i, "Superstudio Design"], [/netcomm/i, "Netcomm Forum"], [/toys/i, "Toys & Baby Milano"], [/packaging prem/i, "Packaging Première"], [/issa pulire/i, "Issa Pulire"], [/made in steel/i, "Made in Steel"], [/^lamiera/i, "Lamiera"], [/print4all/i, "Print4All, stampa"], [/^mapic/i, "Mapic Italy"], [/bricoday/i, "Bricoday"], [/franchising/i, "Salone Franchising"], [/^emo\b/i, "EMO Milano, macchine utensili"], [/racquet/i, "Racquet Trend Expo"], [/^host/i, "HostMilano, ospitalità"], [/golosaria/i, "Golosaria"], [/^viscom/i, "Viscom, comunicazione"], [/netzero/i, "NetZero Milan"], [/^smau/i, "Smau"], [/^eicma/i, "EICMA, moto"], [/^vitrum/i, "Vitrum, vetro"], [/^sicurezza/i, "Sicurezza"], [/made ?expo/i, "Made Expo"], [/smart building/i, "Smart Building"], [/elevator/i, "GEE, ascensori"], [/games week/i, "Milan Games Week & Cartoomics"], [/artigiano in fiera/i, "L’Artigiano in Fiera"], [/expo ?training/i, "Expo Training e Lavoro"], [/^ai week/i, "AI Week"], [/amart/i, "Amart, antiquariato"], [/best wine/i, "Best Wine Stars"]];
+const bello = (s: string) => { const n = pulisci(s); return NOMI.find((x) => x[0].test(n))?.[1] || (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'’-])\p{L}/gu, (c) => c.toUpperCase()) : n).split(/ [-–_|] |:|\(/)[0].trim().slice(0, 60); };
+type Fiera = { nome: string; luogo: string; dal: string; al: string };
+function unisciFiere(righe: Record<string, string>[], oggi: string): Fiera[] {
+  const uff: Fiera[] = [];
+  for (const r of righe) {
+    const dal = String(r.data_inizio || "").slice(0, 10), al = String(r.data_fine || "").slice(0, 10) || dal, dove = `${r.quartiere_fieristico || ""} ${r.localita || ""}`; if (!/^20\d\d-\d\d-\d\d$/.test(dal) || al < oggi || !r.manifestazione) continue;
+    const nome = bello(r.manifestazione), luogo = /\brho\b/i.test(dove) ? "Fiera Rho" : /\bmico\b/i.test(dove) ? "Allianz MiCo" : /superstudio/i.test(dove) ? "Superstudio" : /^milano$/i.test((r.localita || "").trim()) ? "Milano" : /segrate|novegro/i.test(dove) ? "Parco Esposizioni Novegro, Segrate" : ""; if (!luogo) continue;
+    const g = uff.find((x) => x.nome === nome && x.luogo === luogo && x.dal <= al && dal <= x.al); if (g) { if (dal < g.dal) g.dal = dal; if (al > g.al) g.al = al; } else uff.push({ nome, luogo, dal, al });
+  }
+  if (uff.length < 5) throw new Error("fiere: elenco della Regione vuoto o cambiato");
+  const giorni = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+  // la stessa fiera a meno di due mesi e mezzo è quella: vale la data ufficiale
+  const tutte = [...uff, ...SEME.map(([nome, luogo, dal, al]) => ({ nome, luogo, dal, al })).filter((s) => s.al >= oggi && !uff.some((u) => u.nome === s.nome && giorni(u.dal, s.dal) < 75))].sort((a, b) => a.dal < b.dal ? -1 : a.dal > b.dal ? 1 : 0), out: Fiera[] = [], insieme = new Set<Fiera>();
+  // a Rho quelle che cominciano lo stesso giorno stanno in una riga sola
+  for (const f of tutte) { const g = f.luogo === "Fiera Rho" && out.find((x) => x.luogo === f.luogo && x.dal === f.dal && x.nome.length + f.nome.length < 74); if (g) { if (!insieme.has(g)) g.nome = g.nome.split(",")[0]; insieme.add(g); g.nome += ", " + f.nome.split(",")[0]; if (f.al > g.al) g.al = f.al; } else out.push({ ...f }); }
+  return out;
+}
+async function fiere() {
+  const oggi = giornoRoma(), u = "https://www.dati.lombardia.it/resource/evp6-cunn.json?$limit=2000&$order=data_inizio&$where=" + encodeURIComponent(`data_fine >= '${oggi}' AND provincia like 'MILANO%'`);
+  return unisciFiere(await (await prendi(u)).json(), oggi);
+}
 // ---- secondo giro (?gruppo=eventi): teatri, palazzetti, congressi e concerti più piccoli; terzo giro (?gruppo=teatri): i calendari dei singoli teatri
 const oraRoma = (d: Date) => d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 type Ev = { dal: string; al?: string; ora?: string | null; fine?: string | null; nome: string; luogo: string; che?: string; u?: string; v?: string; via?: string; dura?: number; nei?: string[][]; set?: (string | 0)[]; x?: 1 };
@@ -325,7 +419,7 @@ Deno.serve(async (req) => {
     return J(esiti);
   }
   await Promise.all([
-    fai("scioperi", scioperi), fai("partite", partite), fai("concerti", concerti), fai("benzina", benzina),
+    fai("scioperi", scioperi), fai("partite", partite), fai("concerti", concerti), fai("benzina", benzina), fai("fiere", fiere),
     (async () => { if (eta("posteggi") > 160) await fai("posteggi", posteggi); if (eta("bagni") > 160) await fai("bagni", bagni); })(),
     // gli arrivi si controllano di giorno, quando treni e aerei ci sono di sicuro
     (async () => { const h = +new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Rome" }); if (h < 7 || h > 21) return;
