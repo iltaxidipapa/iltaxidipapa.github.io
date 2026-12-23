@@ -249,3 +249,8 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--testo);box-shadow:inset 0 0
 @media(prefers-reduced-motion:no-preference){.appena>ul,.appena>.gdi{animation:scende .2s ease-out}@keyframes scende{from{opacity:.2;transform:translateY(-.5rem)}}}
 @media(min-width:620px){.filtri{grid-template-columns:repeat(3,minmax(0,1fr))}.quale[data-v=dove]{order:1;grid-column:auto}.quale[data-v=dove]+.cassetto{order:2}}
 .due-col .lati{display:grid;grid-template-columns:minmax(0,20.5rem) minmax(0,1fr);gap:1.8rem;align-items:start}.due-col .lati>div:first-child{position:sticky;top:0;max-height:100dvh;overflow:auto;padding:.6rem .3rem 1rem;margin:-.6rem -.3rem 0;scrollbar-width:thin}.due-col .filtri{grid-template-columns:minmax(0,1fr)}.due-col .filtri>*{order:0!important;grid-column:auto}.due-col .togli{order:-1!important}.due-col .conto{margin-top:0}
+
+/* ---- metro e strade */
+.bollo-m{flex:none;display:inline-grid;place-items:center;min-width:2.3rem;height:2.3rem;border-radius:7px;font:800 1rem/1 Overpass,sans-serif;padding-top:.12em}
+.bolli-m{display:flex;flex-wrap:wrap;gap:.25rem;flex:none}.metro-oggi{margin-top:0;flex-direction:column;align-items:flex-start;gap:.4rem}
+#strade .foglio>*+.voce{border-top:1px solid var(--linea,#8886)}#strade .foglio>p{margin:.3rem 0 .6rem}#strade .voce .c b{display:block}

@@ -15,7 +15,7 @@ const Tour={
       ['oggi','.scena .casa','A fine giornata','Tocca <b>CASA</b>: vedi il conto della giornata e segni i km della sera.','oggi'],
       ['incassi','main .segmenti','Incassi',`${giu('Incassi')} Il conto del giorno, della settimana, del mese e dell’anno. Per correggere una corsa, toccala.`,'incassi'],
       ['dove','.palo,.dove>.foglio','Dove andare',`${giu('Dove')} Treni e aerei in arrivo, con le persone stimate verso i taxi. Tocca una freccia per vedere quali sono. Lo schermo qui resta acceso.`,'dove'],
-      ['dove','#citta','In città','Quello che muove più gente nei prossimi giorni: partite, concerti grandi, scioperi e fiere.','dove'],
+      ['dove','#citta','In città','Quello che muove più gente nei prossimi giorni: partite, concerti grandi, scioperi e fiere. Appena sopra trovi la metro e le strade: se una linea si ferma, te lo dice anche in Oggi.','dove'],
       ['eventi','#ev-filtri','Eventi',`${alt('Eventi')} Concerti, teatri, partite, fiere e scioperi di tutta Milano. Con questi cartelli scegli quando, cosa e dove.`,'eventi'],
       ['eventi','.gdi:nth-of-type(2),.mese-ev,#ev-elenco .lista','I giorni si aprono','Tocca un giorno per aprirlo o chiuderlo. L’ora scritta in grande è quando esce la gente. Tocca un evento e ti ci puoi far portare.','eventi'],
       ['mappa','#strati','La mappa',`${giu('Mappa')} Tocca questi tasti per vedere posteggi taxi, bagni e prezzi della benzina.`,'mappa'],
