@@ -10,14 +10,26 @@ const Voce={
     m=w.match(/^(.*?)cento(.*)$/); if(m){ const k=m[1]?this.N[m[1]]:1; if(k==null||k<1||k>9) return null; if(!m[2]) return k*100; const r=this.numero(m[2]); return r==null?null:k*100+r; }
     for(const d in this.D){ if(w===d) return this.D[d]; const t=d.slice(0,-1), c=w.startsWith(d)?w.slice(d.length):/^(uno|un|otto)$/.test(w.slice(t.length))&&w.startsWith(t)?w.slice(t.length):null; if(c&&this.N[c]>0&&this.N[c]<10) return this.D[d]+this.N[c]; } return null;
   },
-  // «ventitré e cinquanta con la carta» → {importo:23.5, metodo:'carta'}
+  // «ventitré e cinquanta con la carta» → {importo:23.5, metodo:'carta'}. Se ci sono due prezzi o due pagamenti possibili non si tira a indovinare
   capisci(t){
-    let s=' '+String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/€/g,' euro ').replace(/(\d)\.(\d{3})(?!\d)/g,'$1$2').replace(/(\d)\s*[.,:]\s*(\d)/g,'$1 virgola $2').replace(/[^a-z0-9]+/g,' ')+' ', metodo=/ (carta|bancomat|pos|credito|debito) /.test(s)?'carta':/ contant[ei] | cash /.test(s)?'contanti':/ buono | voucher /.test(s)?'buono':/ app | applicazione /.test(s)?'app':null;
-    const p=s.trim().split(' ').filter(w=>!/^(euro|centesimi|centesimo|virgola|punto|con)$/.test(w)||/^(virgola|punto)$/.test(w)).map(w=>/^\d+$/.test(w)?{n:+w,c:w}:/^mezzo|^mezza/.test(w)?{n:50,c:'50'}:(n=>n==null?{w}:/^(un|una|uno)$/.test(w)?{w}:{n,c:String(n).padStart(2,'0'),l:1})(this.numero(w)));
-    // «venti tre» detto staccato è 23
-    for(let i=0;i<p.length-1;i++) if(p[i].l&&p[i+1].l&&(p[i].n===0&&p[i+1].n<10||p[i].n>=20&&p[i].n<100&&p[i].n%10===0&&p[i+1].n>0&&p[i+1].n<10||p[i].n>=100&&p[i].n%100===0&&p[i+1].n<100)){ const n=p[i].n+p[i+1].n; p.splice(i,2,{n,c:p[i].n===0?'0'+n:String(n),l:p[i].n===0?0:1}); i--; }
-    const i=p.findIndex(x=>x.n!=null); if(i<0) return {importo:null,metodo}; let j=i+1; while(p[j]&&/^(e|virgola|punto)$/.test(p[j].w)) j++;
-    const v=p.slice(i+1,j).some(x=>/^(virgola|punto)$/.test(x.w)), c=p[j]?.n!=null&&p[j].c.length<=2?(v&&p[j].n<10&&(p[j].l||p[j].c.length===1)?p[j].n*10:p[j].n):0, importo=Math.round(p[i].n*100+c)/100; return {importo:importo>0&&importo<=9999?importo:null,metodo};
+    const s=' '+String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/€\s*(\d+(?:[.,:]\d+)?)/g,'$1 euro ').replace(/€/g,' euro ').replace(/(\d)\.(\d{3})(?!\d)/g,'$1$2').replace(/(\d)\s*[.,:]\s*(\d)/g,'$1 virgola $2').replace(/[^a-z0-9]+/g,' ')+' ';
+    const modi=[['carta',/ (carta|bancomat|pos|credito|debito) /],['contanti',/ contant[ei] | cash /],['buono',/ buono | voucher /],['app',/ app | applicazione /]].filter(([,r])=>r.test(s)).map(m=>m[0]), metodo=modi.length===1?modi[0]:null;
+    let p=s.trim().split(' ').filter(w=>w!=='con').map((w,i,a)=>/^\d+$/.test(w)?{n:+w,c:w}:/^mezz[oa]$/.test(w)?{n:50,c:'50'}:/^un[oa]?$/.test(w)&&!/^euro$/.test(a[i+1]||'')&&!(w==='uno'&&a[i+1]==='e')?{w}:(n=>n==null?{w}:{n,c:String(n),l:1})(this.numero(w)));
+    // «venti tre» detto staccato è 23, «zero cinque» è 05
+    for(let i=0;i<p.length-1;i++){ const a=p[i], b=p[i+1]; if(a.l&&b.l&&(a.n===0&&b.n<10||a.n>=20&&a.n<100&&a.n%10===0&&b.n>0&&b.n<10||a.n>=100&&a.n%100===0&&b.n<100)){ const n=a.n+b.n; p.splice(i,2,a.n===0?{n,c:'0'+n}:{n,c:String(n),l:1}); i--; } }
+    // numeri che non sono soldi: ore, persone, terminal
+    p=p.filter((x,i)=>x.n==null||!/^(delle|dalle|alle|ore|terminal|numero|civico|binario|gate|posteggio)$/.test(p[i-1]?.w)&&!/^(person[ae]|passeggeri|clienti|valigi[ae]|bagagli|minuti|km|chilometri|cors[ae]|ore)$/.test(p[i+1]?.w));
+    const prezzi=[];
+    for(let i=0;i<p.length;i++){ const a=p[i]; if(a.n==null) continue; if(p[i+1]?.w&&/^centesim[oi]$/.test(p[i+1].w)){ prezzi.push({v:a.n/100,e:1}); continue; }
+      let j=i+1, euro=false, v=false, e=false; if(p[j]?.w==='euro'){ euro=true; j++; } if(/^(virgola|punto)$/.test(p[j]?.w)){ v=true; j++; } else if(p[j]?.w==='e'){ e=true; j++; }
+      const b=p[j]; let x=a.n; const cent=b&&/^centesim[oi]$/.test(p[j+1]?.w);
+      if(b?.n!=null&&b.c.length<=2&&!(euro&&!v&&!e&&p[j+1]?.w==='euro')&&(v||e||cent||b.c.length===2)){
+        if(!euro&&e&&!cent&&(a.n>=100&&a.n%100===0||a.n>=20&&a.n<100&&a.n%10===0&&b.c.length===1&&b.n>0)) x+=b.n; else x+=(b.c.length===1&&!cent?b.n*10:b.n)/100;
+        i=j; if(p[i+1]?.w==='euro') euro=true; }
+      else if(!a.l&&a.c.length===4&&!v&&!e) x/=100; // «2350»: ventitré e cinquanta
+      if(p[i+1]?.w==='euro') euro=true; prezzi.push({v:Math.round(x*100)/100,e:euro||cent}); }
+    const l=prezzi.some(x=>x.e)?prezzi.filter(x=>x.e):prezzi, importo=l.length===1?l[0].v:null;
+    return {importo:importo>0&&importo<=9999?importo:null,metodo};
   },
   ferma(){ const r=this.r; this.r=null; if(r) try{ r.abort(); }catch{} $('[data-s=voce]',D())?.setAttribute('aria-pressed','false'); },
   ascolta(){

@@ -35,7 +35,7 @@ const Dove={
     if(!this.dati) return [];
     const eta=(adesso-new Date(this.dati.quando))/60000, out=[];
     for(const [id,L] of Object.entries(LUOGHI_ARRIVO)){
-      let arrivi=[], ok=true;
+      let arrivi=[], ok=true; const vecchi=eta>15;
       if(L.tipo==='treno'){
         const s=this.dati.stazioni.find(x=>x.id===id); ok=!!(s&&s.ok);
         arrivi=(s?s.treni:[]).map(t=>{ const [n,q,et]=stimaTreno(t); return {canc:t.canc,lunga:!/Regionale|Suburbano|Malpensa/.test(et),min:this.minutiA(t.ora,adesso)+t.rit,ora:t.ora,rit:t.rit,da:t.da,det:et+' '+t.num,bin:t.bin,persone:n*L.peso,taxi:n*L.peso*q}; });
@@ -50,7 +50,7 @@ const Dove={
       const vicini=arrivi.filter(a=>a.conta), som=k=>vicini.reduce((s,a)=>s+a[k],0);
       // momento migliore: i 15 minuti con più persone in uscita
       let picco=null,mx=0; for(const a of vicini){ const v=vicini.filter(b=>b.fuori>=a.fuori&&b.fuori<a.fuori+15).reduce((s,b)=>s+b.taxi,0); if(v>mx+.01){mx=v;picco=a.fuori;} }
-      out.push({id,...L,ok,arrivi:arrivi.filter(a=>a.conta||a.min>=(a.canc?-10:0)).sort((a,b)=>a.min-b.min),n:vicini.length,persone:som('persone'),taxi:som('taxi'),picco,km:this.dist(L)});
+      ok=ok&&!vecchi; out.push({id,...L,ok,vecchi,arrivi:arrivi.filter(a=>a.conta||a.min>=(a.canc?-10:0)).sort((a,b)=>a.min-b.min),n:vicini.length,persone:som('persone'),taxi:som('taxi'),picco,km:this.dist(L)});
     }
     // a parità di richiesta conviene il posto vicino
     const punti=x=>x.ok?x.taxi*(x.km==null?1:1/(1+x.km*1.3/18)):-1;
