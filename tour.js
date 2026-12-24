@@ -7,7 +7,7 @@ const Tour={
     const largo=innerWidth>=900, giu=n=>largo?`Nel menu a sinistra, <b>${n}</b>.`:`In basso, <b>${n}</b>.`, alt=n=>largo?`Nel menu a sinistra, <b>${n}</b>.`:`In basso tocca <b>Altro</b>, poi <b>${n}</b>.`, papa=io.ruolo==='papa', a=esc(altro());
     return [
       ['oggi',null,primo&&papa?'Ciao papà, ecco la tua app':'Il giro dell’app',`${primo&&papa?'Ti faccio vedere come funziona. Bastano due minuti, e puoi rifarlo quando vuoi.':'Vediamo come funziona e dove si trovano le cose.'}<br><br>Quest’app la usate in due, tu e ${a}: vedete le stesse cose e tutti e due potete aggiungere, correggere ed eliminare. Così, se serve, ${a} può ${papa?'aiutarti':'darti una mano'} anche da lontano.`],
-      ['oggi','.ora-qui [data-a=corsa]','Segna una corsa','Finita la corsa, tocca qui. Scrivi quanto hai incassato e tocca come ti hanno pagato: è già salvata. Puoi anche fotografare lo scontrino e l’importo lo legge l’app.','oggi'],
+      ['oggi','.ora-qui [data-a=corsa]','Segna una corsa',`Finita la corsa, tocca qui. Scrivi quanto hai incassato e tocca come ti hanno pagato: è già salvata. ${Voce.R?'Se tocchi il microfono puoi dirla a voce: «ventitré e cinquanta, carta». ':''}Puoi anche fotografare lo scontrino e l’importo lo legge l’app.`,'oggi'],
       ['oggi','.velo','L’incasso è nascosto','Così il cliente non lo vede. Toccalo per vederlo: dopo mezzo minuto si copre di nuovo da solo.','oggi'],
       ['oggi','.traduci','Cliente straniero','Tocca <b>Traduci</b>: si apre Google Traduttore. Lì tocca <b>Traduzione dal vivo</b> o <b>Conversazione</b>, scegli la lingua e parlate a turno: traduce lui.','oggi'],
       ['oggi','#meteo','Il tempo','Le previsioni a Milano. Toccale per leggerle in grande.','oggi'],
@@ -15,10 +15,10 @@ const Tour={
       ['oggi','.scena .casa','A fine giornata','Tocca <b>CASA</b>: vedi il conto della giornata e segni i km della sera.','oggi'],
       ['incassi','main .segmenti','Incassi',`${giu('Incassi')} Il conto del giorno, della settimana, del mese e dell’anno. Per correggere una corsa, toccala.`,'incassi'],
       ['dove','.palo,.dove>.foglio','Dove andare',`${giu('Dove')} Treni e aerei in arrivo, con le persone stimate verso i taxi. Tocca una freccia per vedere quali sono. Lo schermo qui resta acceso.`,'dove'],
-      ['dove','#citta','In città','Quello che muove più gente nei prossimi giorni: partite, concerti grandi, scioperi e fiere. Appena sopra trovi la metro e le strade: se una linea si ferma, te lo dice anche in Oggi.','dove'],
+      ['dove','#citta','In città','Quello che muove più gente: partite, concerti grandi, scioperi e fiere. Appena sopra trovi chi esce stasera, in ordine di orario, e poi la metro e le strade: se una linea si ferma, te lo dice anche in Oggi.','dove'],
       ['eventi','#ev-filtri','Eventi',`${alt('Eventi')} Concerti, teatri, partite, fiere e scioperi di tutta Milano. Con questi cartelli scegli quando, cosa e dove.`,'eventi'],
       ['eventi','.gdi:nth-of-type(2),.mese-ev,#ev-elenco .lista','I giorni si aprono','Tocca un giorno per aprirlo o chiuderlo. L’ora scritta in grande è quando esce la gente. Tocca un evento e ti ci puoi far portare.','eventi'],
-      ['mappa','#strati','La mappa',`${giu('Mappa')} Tocca questi tasti per vedere posteggi taxi, bagni e prezzi della benzina.`,'mappa'],
+      ['mappa','#strati','La mappa',`${giu('Mappa')} Tocca questi tasti per vedere chi esce oggi da teatri e concerti, i posteggi taxi, i bagni e i prezzi della benzina.`,'mappa'],
       ['mappa','#mappa','I tuoi posti','Tocca un punto della mappa per segnarlo: un bar, un bagno pulito, un’officina.','mappa'],
       ...(largo?[]:[['altro','.incroci','Tutto il resto','In basso, <b>Altro</b>. Da qui si aprono tutte le altre sezioni. Ecco le più utili.','altro']]),
       ['rifornimenti','main .piu','Rifornimenti',`${alt('Rifornimenti')} Fotografa lo scontrino: importo e litri si scrivono da soli. Con i km ti dice anche quanto consuma l’auto.`,'rifornimenti'],
@@ -60,7 +60,7 @@ const Tour={
   },
   chiudi(muto){
     if(!this.el) return; clearInterval(this.t2); clearTimeout(this.t1); this.el.remove(); this.el=null; const finito=this.i===this.passi.length-1, primo=this.primo; this.i=-1; const a=$('#app'); a.inert=false; document.documentElement.style.overflow='';
-    if(muto) return; if(primo) Dati.setMio({benvenuto:true}); history.replaceState(null,'','#oggi'); vai(); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
+    if(muto) return; if(primo) Dati.setMio({benvenuto:true}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
   }
 };
 addEventListener('resize',()=>Tour.posa()); addEventListener('keydown',e=>{ if(!Tour.el) return; if(e.key==='Escape') Tour.chiudi(); else if(e.key==='ArrowRight') Tour.vai(Tour.i+1); else if(e.key==='ArrowLeft'&&Tour.i) Tour.vai(Tour.i-1); });

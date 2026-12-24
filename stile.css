@@ -254,3 +254,11 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--testo);box-shadow:inset 0 0
 .bollo-m{flex:none;display:inline-grid;place-items:center;min-width:2.3rem;height:2.3rem;border-radius:7px;font:800 1rem/1 Overpass,sans-serif;padding-top:.12em}
 .bolli-m{display:flex;flex-wrap:wrap;gap:.25rem;flex:none}.metro-oggi{margin-top:0;flex-direction:column;align-items:flex-start;gap:.4rem}
 #strade .foglio>*+.voce{border-top:1px solid var(--linea,#8886)}#strade .foglio>p{margin:.3rem 0 .6rem}#strade .voce .c b{display:block}
+
+/* ---- 3.8: voce, chi esce, messaggio di papà, installazione */
+.a-voce{display:flex;gap:.6rem;align-items:stretch;margin-bottom:.4rem}.a-voce .campo{flex:1;min-width:0;margin-bottom:0}.a-voce .tasto{flex:none;width:4.4rem;--foglio:var(--giallo);--filo:#000;color:#000}.a-voce svg.i{width:2.1rem;height:2.1rem}.a-voce [aria-pressed=true]{--foglio:#c1121c;--filo:#fff;color:#fff}
+.a-voce [aria-pressed=true] svg{animation:ascolta 1s ease-in-out infinite alternate}@keyframes ascolta{to{transform:scale(1.18)}}@media(prefers-reduced-motion:reduce){.a-voce [aria-pressed=true] svg{animation:none}}
+.detto{margin:.2rem 0 .7rem;font-size:1.04rem}.detto:empty{margin:0}.metodi .giusto{outline:5px solid var(--testo);outline-offset:3px}
+.lettera{padding:1.3rem 1.1rem 1.1rem;margin-bottom:1rem}.lettera p{font:750 1.32rem/1.36 Overpass,sans-serif;white-space:pre-line;margin:0}.lettera small{display:block;margin-bottom:.4rem;font-size:.95rem}
+.casa-app p{margin:.2rem 0 .7rem}.casa-app .tasto+.tasto{margin-top:.6rem}.confronto{margin:.5rem 0 .2rem;line-height:1.3}.nowrap{white-space:nowrap}.ev .c .nowrap{display:inline}.ev .c b.manca{font-size:1rem}
+.segno.uscita{--c:#7a3f12;display:flex;align-items:center;justify-content:center;gap:4px;font:800 14px/1 Overpass,sans-serif;border-radius:6px}.segno.uscita svg.i{width:17px;height:17px;margin-top:-2px}.segno.uscita.g2{box-shadow:0 0 0 2.5px #fff,0 0 0 5px #000}
