@@ -361,16 +361,16 @@ async function menotti() {
     const dal = `${d[3]}-${d[2]}-${d[1]}`, al = d[4] ? `${d[6]}-${d[5]}-${d[4]}` : dal; out.push({ dal, ...(al > dal ? { al } : {}), ...(ora ? { ora: hm(ora[1], ora[2]) } : {}), nome: MAIU(nome.replace(/\s*-?\s*ore \d.*$/, "")).slice(0, 120), luogo: "Teatro Menotti", che: "teatro", ...(via ? { via: "https://www.teatromenotti.org" + via } : {}) }); }
   return inOrdine(serve(out, 3, "menotti"));
 }
-// benzina self nell'area di Milano (Ministero delle Imprese, prezzi comunicati dai gestori)
+// benzina self dei soli Q8 (Q8easy compresi) in tutta Italia, così il papà li trova ovunque vada (Ministero delle Imprese, prezzi comunicati dai gestori)
 async function benzina() {
   const base = "https://www.mimit.gov.it/images/exportCSV/", [a, p] = await Promise.all(["anagrafica_impianti_attivi.csv", "prezzo_alle_8.csv"].map(async (f) => (await prendi(base + f, 60000)).text()));
   const prezzi = new Map<string, [number, string]>(), limite = Date.now() - 8 * 864e5;
   for (const m of p.matchAll(/^(\d+)\|Benzina\|([\d.]+)\|1\|(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/gm)) if (Date.parse(`${m[5]}-${m[4]}-${m[3]}T${m[6]}Z`) > limite && +m[2] > 1 && +m[2] < 3) prezzi.set(m[1], [+m[2], `${m[5]}-${m[4]}-${m[3]}`]);
   const out: unknown[] = [];
-  for (const m of a.matchAll(/^(\d+)\|.*\|(MI|MB|VA|BG)\|[\d.]*\|[\d.]*\s*$/gm)) { const q = prezzi.get(m[1]); if (!q) continue; const c = m[0].split("|"), lng = +c.pop()!, lat = +c.pop()!; c.pop(); const comune = c.pop()!, via = c.pop()!;
-    if (!(lat > 45.36 && lat < 45.68 && lng > 8.68 && lng < 9.72) || (lat > 45.58 || lng < 8.98 || lng > 9.35) && metri(lat, lng, 45.63, 8.72) > 9000 && metri(lat, lng, 45.668, 9.699) > 6000) continue;
-    const bello = (s: string) => pulisci(s).toLowerCase().replace(/(^|[\s.'’(-])([a-zà-ù])/g, (_, x, y) => x + y.toUpperCase()); out.push([+lat.toFixed(5), +lng.toFixed(5), q[0], bello(c[2] === "Pompe Bianche" ? "Pompa bianca" : c[2]), bello(via.replace(/\s\d{5}\s*$/, "").replace(/\bS\.?N\.?C?\.?\s*$/i, "")) + (comune === "MILANO" ? "" : ", " + bello(comune)), q[1]]); }
-  if (out.length < 50) throw new Error("benzina: pochi distributori (" + out.length + ")");
+  for (const m of a.matchAll(/^(\d+)\|[^|\n]*\|Q8[^|\n]*\|.*\|[A-Z]{2}\|[\d.]+\|[\d.]+\s*$/gm)) { const q = prezzi.get(m[1]); if (!q) continue; const c = m[0].split("|"), lng = +c.pop()!, lat = +c.pop()!; c.pop(); const comune = c.pop()!, via = c.pop()!;
+    if (!(lat > 35.4 && lat < 47.2 && lng > 6.5 && lng < 18.6)) continue;
+    const bello = (s: string) => pulisci(s).toLowerCase().replace(/(^|[\s.'’(-])([a-zà-ù])/g, (_, x, y) => x + y.toUpperCase()); out.push([+lat.toFixed(5), +lng.toFixed(5), q[0], c[2].trim(), bello(via.replace(/\s\d{5}\s*$/, "").replace(/\bS\.?N\.?C?\.?\s*$/i, "")) + (comune === "MILANO" ? "" : ", " + bello(comune)), q[1]]); }
+  if (out.length < 800) throw new Error("benzina: pochi distributori (" + out.length + ")");
   return { prezzi: p.slice(0, 40).match(/\d{4}-\d\d-\d\d/)?.[0] || null, l: out };
 }
 // deno-lint-ignore no-explicit-any
