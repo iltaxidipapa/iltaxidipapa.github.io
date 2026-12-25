@@ -8,6 +8,9 @@ const Tour={
     return [
       ['oggi',null,primo&&papa?'Ciao papà, ecco la tua app':'Il giro dell’app',`${primo&&papa?'Ti faccio vedere come funziona. Bastano due minuti, e puoi rifarlo quando vuoi.':'Vediamo come funziona e dove si trovano le cose.'}<br><br>Quest’app la usate in due, tu e ${a}: vedete le stesse cose e tutti e due potete aggiungere, correggere ed eliminare. Così, se serve, ${a} può ${papa?'aiutarti':'darti una mano'} anche da lontano.`],
       ['oggi','.ora-qui [data-a=corsa]','Segna una corsa',`Finita la corsa, tocca qui. Scrivi quanto hai incassato e tocca come ti hanno pagato: è già salvata. ${Voce.R?'Se tocchi il microfono puoi dirla a voce: «ventitré e cinquanta, carta». ':''}Puoi anche fotografare lo scontrino e l’importo lo legge l’app.`,'oggi'],
+      ['oggi','.duo [data-a=parla]','Parla con l’app',`${Voce.R?'Tocca il microfono e parla':'Tocca qui e scrivi'}: «segna 23 e 50 carta», «portami al Q8 più vicino», «chi esce stasera?». Prima di salvare controlli sempre tu.`,'oggi'],
+      ['oggi','.duo a','In auto','Tasti molto grandi per quando sei fermo in macchina: corsa, dove andare, benzina e microfono.','oggi'],
+      ...(papa?[['oggi','.bisogno','Se hai bisogno',`Prepara un messaggio per ${a} con il posto dove sei. Tocca WhatsApp o SMS, poi Invia.`,'oggi']]:[]),
       ['oggi','.velo','L’incasso è nascosto','Così il cliente non lo vede. Toccalo per vederlo: dopo mezzo minuto si copre di nuovo da solo.','oggi'],
       ['oggi','.traduci','Cliente straniero','Tocca <b>Traduci</b>: si apre Google Traduttore. Lì tocca <b>Traduzione dal vivo</b> o <b>Conversazione</b>, scegli la lingua e parlate a turno: traduce lui.','oggi'],
       ['oggi','#meteo','Il tempo','Le previsioni a Milano. Toccale per leggerle in grande.','oggi'],
@@ -63,7 +66,7 @@ const Tour={
   },
   chiudi(muto){
     if(!this.el) return; clearInterval(this.t2); clearTimeout(this.t1); this.el.remove(); this.el=null; const finito=this.i===this.passi.length-1, primo=this.primo; this.i=-1; const a=$('#app'); a.inert=false; document.documentElement.style.overflow='';
-    if(muto) return; if(primo) Dati.setMio({benvenuto:true}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
+    if(muto) return; if(primo) Dati.setMio({benvenuto:true,novita:'4.0'}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
   }
 };
 addEventListener('resize',()=>Tour.posa()); addEventListener('keydown',e=>{ if(!Tour.el) return; if(e.key==='Escape') Tour.chiudi(); else if(e.key==='ArrowRight') Tour.vai(Tour.i+1); else if(e.key==='ArrowLeft'&&Tour.i) Tour.vai(Tour.i-1); });

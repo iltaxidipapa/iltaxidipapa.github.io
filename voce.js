@@ -18,7 +18,7 @@ const Voce={
     // «venti tre» detto staccato è 23, «zero cinque» è 05
     for(let i=0;i<p.length-1;i++){ const a=p[i], b=p[i+1]; if(a.l&&b.l&&(a.n===0&&b.n<10||a.n>=20&&a.n<100&&a.n%10===0&&b.n>0&&b.n<10||a.n>=100&&a.n%100===0&&b.n<100)){ const n=a.n+b.n; p.splice(i,2,a.n===0?{n,c:'0'+n}:{n,c:String(n),l:1}); i--; } }
     // numeri che non sono soldi: ore, persone, terminal
-    p=p.filter((x,i)=>x.n==null||!/^(delle|dalle|alle|ore|terminal|numero|civico|binario|gate|posteggio)$/.test(p[i-1]?.w)&&!/^(person[ae]|passeggeri|clienti|valigi[ae]|bagagli|minuti|km|chilometri|cors[ae]|ore)$/.test(p[i+1]?.w));
+    p=p.filter((x,i)=>x.n==null||!/^(delle|dalle|alle|ore|terminal|numero|civico|binario|gate|posteggio)$/.test(p[i-1]?.w)&&!/^(person[ae]|passeggeri|clienti|valigi[ae]|bagagli|litri|litro|minuti|km|chilometri|cors[ae]|ore)$/.test(p[i+1]?.w));
     const prezzi=[];
     for(let i=0;i<p.length;i++){ const a=p[i]; if(a.n==null) continue; if(p[i+1]?.w&&/^centesim[oi]$/.test(p[i+1].w)){ prezzi.push({v:a.n/100,e:1}); continue; }
       let j=i+1, euro=false, v=false, e=false; if(p[j]?.w==='euro'){ euro=true; j++; } if(/^(virgola|punto)$/.test(p[j]?.w)){ v=true; j++; } else if(p[j]?.w==='e'){ e=true; j++; }
