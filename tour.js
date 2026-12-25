@@ -18,7 +18,7 @@ const Tour={
       ['dove','#citta','In città','Quello che muove più gente: partite, concerti grandi, scioperi e fiere. Appena sopra trovi chi esce stasera, in ordine di orario, e poi la metro e le strade: se una linea si ferma, te lo dice anche in Oggi.','dove'],
       ['eventi','#ev-filtri','Eventi',`${alt('Eventi')} Concerti, teatri, partite, fiere e scioperi di tutta Milano. Con questi cartelli scegli quando, cosa e dove.`,'eventi'],
       ['eventi','.gdi:nth-of-type(2),.mese-ev,#ev-elenco .lista','I giorni si aprono','Tocca un giorno per aprirlo o chiuderlo. L’ora scritta in grande è quando esce la gente. Tocca un evento e ti ci puoi far portare.','eventi'],
-      ['mappa','#strati','La mappa',`${giu('Mappa')} Tocca questi tasti per vedere chi esce oggi da teatri e concerti, i posteggi taxi, i bagni e i prezzi della benzina.`,'mappa'],
+      ['mappa','#strati','La mappa',`${giu('Mappa')} Tocca questi tasti per vedere chi esce oggi da teatri e concerti, i posteggi taxi, i bagni e i prezzi della benzina da Q8.`,'mappa'],
       ['mappa','#mappa','I tuoi posti','Tocca un punto della mappa per segnarlo: un bar, un bagno pulito, un’officina.','mappa'],
       ...(largo?[]:[['altro','.incroci','Tutto il resto','In basso, <b>Altro</b>. Da qui si aprono tutte le altre sezioni. Ecco le più utili.','altro']]),
       ['rifornimenti','main .piu','Rifornimenti',`${alt('Rifornimenti')} Fotografa lo scontrino: importo e litri si scrivono da soli. Con i km ti dice anche quanto consuma l’auto.`,'rifornimenti'],
@@ -45,7 +45,10 @@ const Tour={
   posa(){
     if(!this.el||this.i<0) return; const [p,sel,,,voce]=this.passi[this.i]; if(pagina!==p) return; const W=innerWidth, H=innerHeight, c=$('.carta',this.el), largo=W>=900, nav=$('nav'), alto=largo?0:nav?.offsetHeight||0;
     // schermi piccoli e testo grande: il cartello si stringe, e se non basta scorre solo il testo. I tasti restano sempre in vista
-    const tetto=sel?Math.round((H-alto)*.62):H-alto-24; c.classList.remove('fitto'); c.style.maxHeight='none'; if(c.offsetHeight>tetto) c.classList.add('fitto'); c.style.maxHeight=tetto+'px';
+    // si misura solo quando cambia qualcosa: rimisurare di continuo riportava in cima il testo che si stava leggendo
+    const testo=$('p',c); if(!testo) return; const chiave=[this.i,W,H,alto,getComputedStyle(document.documentElement).fontSize].join(); if(this.misura!==chiave||testo!==this._testo){ const nuovo=this._testo!==testo, su=testo.scrollTop; this.misura=chiave; this._testo=testo;
+      const giusto=sel?Math.round((H-alto)*.62):H-alto-24, massimo=sel?Math.max(giusto,H-alto-110):giusto; c.classList.remove('fitto'); c.style.maxHeight='none'; let h=c.offsetHeight; if(h>giusto){ c.classList.add('fitto'); h=c.offsetHeight; } c.style.maxHeight=Math.max(giusto,Math.min(h,massimo))+'px'; testo.scrollTop=nuovo?0:su;
+      const lungo=testo.scrollHeight>testo.clientHeight+3, ancora=()=>testo.classList.toggle('continua',lungo&&testo.scrollTop+testo.clientHeight<testo.scrollHeight-6); testo.onscroll=ancora; ancora(); testo.tabIndex=lungo?0:-1; }
     const b=sel?[...document.querySelectorAll(sel)].find(e=>e.offsetParent):null; let r=null;
     const spazio=H-alto-c.offsetHeight-28;
     if(b){ r=b.getBoundingClientRect(); if(this.bersaglio){ const meta=Math.max(12,Math.min((spazio-r.height)/2,90)); scrollBy({top:r.top-meta,behavior:'instant'}); r=b.getBoundingClientRect(); this.bersaglio=false; } }

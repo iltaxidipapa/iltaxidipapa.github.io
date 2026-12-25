@@ -115,9 +115,10 @@ function inCitta(giorni,max){ const g=oggi(), a=Citta.agenda(), l=[], gia=new Se
 function serata(max=5){ const l=[]; for(const g of [ieriS(),oggi()]) if(g) for(const o of Citta.agenda().get(g)||[]) if(o.e.G&&!/^(sciopero|fiera|mio)$/.test(o.e.che)&&esce(o)&&!passato(o)) l.push({...o,t:(finisce(o)??1410)-(g<oggi()?1440:0)}); l.sort((a,b)=>a.t-b.t); const n=new Date(), ora=n.getHours()*60+n.getMinutes(), pochi=[...l].sort((a,b)=>b.e.G-a.e.G||a.t-b.t).slice(0,max); return {tutti:l.length,l:l.filter(o=>pochi.includes(o)).map(o=>({...o,fra:o.t-ora}))}; }
 const traPoco=o=>finisce(o)==null||o.fra>90?'':o.fra>5?`Esce fra circa ${Math.round(o.fra/5)*5} minuti`:o.fra>-15?'Sta uscendo adesso':'Escono gli ultimi';
 // ---- mappa: posti già pronti, da accendere e spegnere
-const STRATI={eventi:['Chi esce oggi','biglietto','r'],posteggi:['Posteggi taxi','auto','b'],bagni:['Bagni pubblici','wc','r'],benzina:['Benzina','benzina','v']};
+const STRATI={eventi:['Chi esce oggi','biglietto','r'],posteggi:['Posteggi taxi','auto','b'],bagni:['Bagni pubblici','wc','r'],benzina:['Benzina Q8','benzina','v']};
 const accesi=()=>Dati.mio('strati',['eventi','posteggi']);
-const puntiBenzina=()=>(Citta.v('benzina').l||[]).map(p=>({che:'benzina',lat:p[0],lng:p[1],prezzo:p[2],nome:p[3],nota:p[4],del:p[5]}));
+// papà può rifornirsi solo da Q8 e Q8easy: il Ministero li segna tutti e due come «Q8»
+const puntiBenzina=()=>(Citta.v('benzina').l||[]).filter(p=>/^q8/i.test(p[3]||'')).map(p=>({che:'benzina',lat:p[0],lng:p[1],prezzo:p[2],nome:p[3],nota:p[4],del:p[5]}));
 const puntiDi=k=>k==='benzina'?puntiBenzina():Citta.v(k).map(p=>({che:k,lat:p[0],lng:p[1],nome:p[2]?pulito(p[2].replace(/^posteggio\s+taxi\s*/i,''))||STRATI[k][0]:k==='bagni'?'Bagno pubblico':'Posteggio taxi',nota:k==='bagni'?p[3]:'',tel:k==='posteggi'?p[3]:''}));
 const prezzo=n=>n.toFixed(3).replace('.',',');
 let strato=null;
@@ -128,8 +129,8 @@ function mostraStrati(){
   if(on.includes('eventi')){ const m=new Map(); for(const o of serata(99).l) if(DOV[o.e.p]) m.set(o.e.p,[...(m.get(o.e.p)||[]),o]); for(const [p,l] of m){ const o=l[0], us=esce(o), t=`${p}: ${o.e.titolo}, uscita ${us==='23-24'?'fra le 23 e mezzanotte':'verso le '+us}`; L.marker(DOV[p],{icon:L.divIcon({className:'segno uscita'+(o.e.G===2?' g2':''),html:`${ic(o.e.icona)}${us}`,iconSize:[us==='23-24'?82:78,32],iconAnchor:[39,16]}),title:t,alt:t,zIndexOffset:500}).on('click',()=>l.length>1?Eventi.vaiA({quando:'oggi',dove:p}):Az.evento(`${o.e.k}|${o.d}|${o.ora}`)).addTo(strato); } }
   for(const k of on.filter(k=>k!=='eventi')){ const l=puntiDi(k).filter(p=>dentro.contains([p.lat,p.lng])).map(p=>({...p,d:carta.distance(c,[p.lat,p.lng])})).sort((a,b)=>a.d-b.d); if(z<12){ lontano=true; continue; } const eco=k==='benzina'?l.map(p=>p.prezzo).sort()[Math.floor(l.length*.2)]:0;
     for(const p of l.slice(0,120)) L.marker([p.lat,p.lng],{icon:k==='benzina'?L.divIcon({className:'segno prezzo'+(p.prezzo<=eco?' v':''),html:prezzo(p.prezzo),iconSize:[52,28],iconAnchor:[26,14]}):L.divIcon({className:'segno piccolo-s '+STRATI[k][2],html:ic(STRATI[k][1]),iconSize:[30,30],iconAnchor:[15,15]}),title:p.nome,alt:p.nome,zIndexOffset:-500}).on('click',()=>vediPunto(p)).addTo(strato); }
-  const b=on.includes('benzina')?puntiBenzina().map(p=>({...p,d:km(p)})).filter(p=>p.d<5).sort((a,b)=>a.prezzo-b.prezzo||a.d-b.d).slice(0,5):[]; V.eco=b;
-  $('#economici').innerHTML=(lontano?'<p class="tenue piccolo">Avvicina la mappa per vedere i posti.</p>':'')+(b.length?`<h2>Benzina più economica ${Dove.pos?'vicino a te':'in questa zona'}</h2><div class="palo">${b.map((p,i)=>`<button class="fr verde ${aOvest(p)?'sin':''}" data-a="eco" data-v="${i}"><i></i>${ic('benzina')}<span>${prezzo(p.prezzo)} €<small>${esc(p.nome)}, ${esc(p.nota)}</small></span><span class="km">${num(p.d,p.d<10?1:0)}</span></button>`).join('')}</div>`:'');
+  const b=on.includes('benzina')?puntiBenzina().map(p=>({...p,d:km(p)})).filter(p=>p.d<8).sort((a,b)=>a.prezzo-b.prezzo||a.d-b.d).slice(0,5):[]; V.eco=b;
+  $('#economici').innerHTML=(lontano?'<p class="tenue piccolo">Avvicina la mappa per vedere i posti.</p>':'')+(b.length?`<h2>Q8 più economici ${Dove.pos?'vicino a te':'in questa zona'}</h2><div class="palo">${b.map((p,i)=>`<button class="fr verde ${aOvest(p)?'sin':''}" data-a="eco" data-v="${i}"><i></i>${ic('benzina')}<span>${prezzo(p.prezzo)} €<small>${esc(p.nome)}, ${esc(p.nota)}</small></span><span class="km">${num(p.d,p.d<10?1:0)}</span></button>`).join('')}</div>`:on.includes('benzina')&&Citta.v('benzina').l?'<p>Nessun distributore Q8 entro 8 km.</p>':'');
 }
 function vediPunto(p){
   const [t,i,cl]=STRATI[p.che], tel=(p.tel||'').split(';')[0].trim();
