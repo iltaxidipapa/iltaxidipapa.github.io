@@ -26,7 +26,7 @@ const Tour={
       ...(largo?[]:[['altro','.incroci','Tutto il resto','In basso, <b>Altro</b>. Da qui si aprono tutte le altre sezioni. Ecco le più utili.','altro']]),
       ['rifornimenti','main .piu','Rifornimenti',`${alt('Rifornimenti')} Fotografa lo scontrino: importo e litri si scrivono da soli. Con i km ti dice anche quanto consuma l’auto.`,'rifornimenti'],
       ['spese','#resta','Spese',`${alt('Spese')} Pedaggi, lavaggi, quota del radiotaxi. Qui vedi quanto resta ogni mese.`,'spese'],
-      ['chilometri','main .piu','Chilometri',`${alt('Chilometri')} Segnali la mattina, la sera o tutti e due: ai conti pensa l’app.`,'chilometri'],
+      ['chilometri','main .piu','Chilometri',`${alt('Chilometri')} Fotografa il cruscotto: i km si scrivono da soli, tu controlli e salvi. La mattina, la sera o tutti e due.`,'chilometri'],
       ['calendario','.mese','Calendario',`${alt('Calendario')} Tocca un giorno per scrivere una nota. Il giorno giusto la ritrovi in Oggi.`,'calendario'],
       ['radiotaxi','main .foglio','Radiotaxi',`${alt('Radiotaxi')} I numeri utili e i buoni ancora da incassare: quando ti pagano, li segni qui.`,'radiotaxi'],
       ['veicolo','.scad','Scadenze dell’auto',`${alt('Veicolo')} Revisione, bollo, tagliando. Verde è a posto, giallo si avvicina, rosso è scaduta.`,'veicolo',()=>{ V.veic='scadenze'; }],
@@ -66,7 +66,7 @@ const Tour={
   },
   chiudi(muto){
     if(!this.el) return; clearInterval(this.t2); clearTimeout(this.t1); this.el.remove(); this.el=null; const finito=this.i===this.passi.length-1, primo=this.primo; this.i=-1; const a=$('#app'); a.inert=false; document.documentElement.style.overflow='';
-    if(muto) return; if(primo) Dati.setMio({benvenuto:true,novita:'4.0'}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
+    if(muto) return; if(primo) Dati.setMio({benvenuto:true,novita:'4.1'}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
   }
 };
 addEventListener('resize',()=>Tour.posa()); addEventListener('keydown',e=>{ if(!Tour.el) return; if(e.key==='Escape') Tour.chiudi(); else if(e.key==='ArrowRight') Tour.vai(Tour.i+1); else if(e.key==='ArrowLeft'&&Tour.i) Tour.vai(Tour.i-1); });
