@@ -298,3 +298,33 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--testo);box-shadow:inset 0 0
 @media(orientation:landscape) and (max-height:480px){.in-auto{gap:.45rem;padding-top:.35rem;padding-bottom:.45rem}.in-auto #a-ora{font-size:1.7rem}.in-auto header .tasto{min-height:2.3rem;padding-block:.4rem .3rem}.a-tasti{grid-auto-rows:minmax(4rem,1fr)}.a-notizia{padding:.35rem .7rem .25rem}.a-aiuto{padding:.65rem .8rem .45rem}}
 
 .fotokm .letti:not(:empty){margin-top:.6rem}.fotokm .ritaglio{display:block;width:100%;max-height:7rem;object-fit:contain;background:#000;border-radius:.3rem;border:2px solid var(--filo)}.fotokm .cifra{font-size:min(2rem,10vw);text-align:center;margin:.35rem 0 .5rem}.fotokm .cifra.dubbio{color:var(--rosso)}.fotokm .letti .tasto{margin-top:.5rem}.fotokm .vista{display:block;width:100%;padding:0;line-height:0;cursor:crosshair}.fotokm .vista img{width:100%;border-radius:.3rem;border:3px solid var(--giallo)}
+
+/* ---- 4.2: sullo schermo dell'auto (vedi plancia.js). La pagina è larga 860 e alta 380-520 */
+.passi{padding-left:1.4rem;margin:.9rem 0}.passi li{margin:.5rem 0}
+[data-plancia] nav{top:0;right:auto;width:4.7rem;flex-direction:column;border-top:0;border-right:2px solid var(--nav2);padding:.35rem 0}[data-plancia] nav a{justify-content:center;font-size:.76rem}[data-plancia] nav a>span{width:2.7rem;height:2.2rem}
+[data-plancia] main{margin-left:4.7rem;padding-bottom:0;min-height:100dvh}[data-plancia] #avviso{left:calc(4.7rem + 1rem);bottom:1rem}
+[data-plancia] .corpo{max-width:none}[data-plancia] .foto,[data-plancia] [data-a=fotokm],[data-plancia] a[href="#esporta"]{display:none}
+/* Oggi: a sinistra il taxi e quello che si tocca di più, a destra dove conviene andare */
+[data-plancia] .scena{display:none}[data-plancia] .cruscotto .cielo{padding:.55rem 0 .5rem;overflow:hidden}[data-plancia] .saluto{font-size:1.3rem}[data-plancia] .cielo .giorni{display:none}
+[data-plancia] .giornata{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);flex:1}[data-plancia] .corsia{--r:.72rem;margin-top:0;padding-right:.7rem}[data-plancia] .corsia::before{top:0}[data-plancia] .giornata .dopo{padding:.9rem .9rem 1.4rem .3rem}[data-plancia] .dopo>h2:first-child{margin-top:.1rem}
+[data-plancia] .ora-qui .tot{font-size:2.1rem}[data-plancia] .corsia .piu{font-size:1.35rem;margin:.45rem 0 .6rem}[data-plancia] .duo .tasto{flex-direction:row;justify-content:center;min-height:3.1rem;gap:.5rem}[data-plancia] .duo svg.i{width:1.5rem;height:1.5rem}
+[data-plancia] .palo{grid-template-columns:minmax(0,1fr)}
+/* le finestre: tutta l'altezza, il tastierino a destra */
+[data-plancia] dialog{width:calc(100% - 1rem);max-width:none;max-height:calc(100dvh - .7rem);margin:auto;border-radius:.7rem}[data-plancia] dialog .portale{padding-top:12px}[data-plancia] dialog [data-t=strada]{min-height:0}
+[data-plancia] dialog.con-tasti{padding-right:15.4rem;min-height:calc(100dvh - .7rem)}
+.tastierino{display:none}[data-plancia] .tastierino{position:fixed;z-index:3;right:1rem;top:.85rem;bottom:.85rem;width:14.2rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:.45rem}.tastierino .tasto{justify-content:center;padding:.2rem 0 0;min-height:0;font:800 1.75rem/1 Overpass,sans-serif}.tastierino svg.i{width:1.9rem;height:1.9rem;margin-top:-.2rem}
+.campo.batte{outline:3px solid var(--giallo);outline-offset:1px}
+[data-plancia] .metodi{gap:.5rem}[data-plancia] .con-tasti .metodi button{min-height:4rem;padding:.5rem .3rem .35rem;gap:.2rem}[data-plancia] .con-tasti .come{margin:.3rem 0}[data-plancia] .con-tasti .a-voce .importo{font-size:2rem}
+[data-plancia] dialog .portale{padding:.35rem .5rem .3rem}[data-plancia] dialog .portale .ct{padding-block:.55rem .35rem;min-height:0}[data-plancia] dialog .portale .tasto.quadro{padding:.3rem;min-width:2.6rem;min-height:2.4rem}[data-plancia] dialog .portale .fondale{display:none}[data-plancia] dialog .dentro{padding-top:.5rem}
+[data-plancia] .con-tasti .a-voce .campo{padding-block:.55rem .3rem}
+[data-plancia] .traversa .asse{display:none}[data-plancia] .traversa{margin-bottom:.5rem}[data-plancia] .oggi-e{line-height:1.2}[data-plancia] #meteo,[data-plancia] .adesso{margin-top:0;min-height:0}[data-plancia] .cruscotto .cielo .traduci{position:absolute;float:none;top:.45rem;right:.9rem;margin:0}[data-plancia] .cruscotto .cielo>div{padding-right:6rem}
+[data-plancia] .bisogno{min-height:0;padding-block:.6rem .4rem}
+[data-plancia] main[data-p=mappa] .portale,[data-plancia] main [data-a=tour]{display:none}[data-plancia] main[data-p=mappa] .corpo{padding-top:.6rem}[data-plancia] main[data-p=mappa] .chips{flex-wrap:nowrap;overflow-x:auto}[data-plancia] main[data-p=mappa] .chips .tasto{padding-inline:.6rem;font-size:.9rem}[data-plancia] #mappa{height:calc(100dvh - 8.4rem);min-height:11rem}
+[data-plancia] .portale{padding-top:.7rem;padding-bottom:.7rem}
+/* le tre grandezze del testo alla distanza dello schermo dell'auto (la pagina è larga 860); sugli schermi larghi e bassi si riducono quanto basta perché i tasti di Oggi stiano tutti in vista */
+html[data-plancia]{font-size:clamp(14px,4.15dvh,20px)}html[data-plancia][data-testo=normale]{font-size:clamp(13px,3.8dvh,18px)}html[data-plancia][data-testo=massimo]{font-size:clamp(15px,4.6dvh,21px)}
+[data-plancia] .duo .tasto{white-space:nowrap;padding-inline:.4rem;gap:.4rem}
+/* pomeriggio col testo massimo su schermi bassi: il saluto lungo spingeva «Nuova corsa» sotto il menu */
+.basso .saluto{font-size:1.15rem}
+/* saluto e data sulla stessa riga: quando il meteo è lungo due righe «Ho bisogno» resta in vista */
+[data-plancia] .cielo .saluto,[data-plancia] .cielo .oggi-e{display:inline-block;margin:0 .7rem 0 0;vertical-align:baseline}

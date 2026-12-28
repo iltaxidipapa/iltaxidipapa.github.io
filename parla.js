@@ -75,7 +75,7 @@ const Parla={
     $('#parla-t',D()).onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); suAzione.scritto(); } }; if(sub&&Voce.R) this.ascolta();
   },
   ferma(){ const r=this.r; this.r=null; if(r) try{ r.abort(); }catch{} this.stato(false); },
-  zitto(){ try{ speechSynthesis.cancel(); }catch{} },
+  zitto(){ try{ PONTE?PONTE.zitto():speechSynthesis.cancel(); }catch{} },
   stato(on){ const b=$('.gran-mic',D()); if(b){ b.setAttribute('aria-pressed',on); $('span',b).textContent=on?'Ti ascolto':'Tocca e parla'; } },
   ascolta(){
     if(this.r) return this.ferma(); this.zitto(); const dice=t=>{ const e=$('.sentito',D()); if(e) e.textContent=t; }; if($('.risposta',D())) $('.risposta',D()).innerHTML=''; if(!navigator.onLine) return dice('Per la voce serve la rete. Puoi scrivere qui sotto.');
@@ -86,7 +86,7 @@ const Parla={
     r.onend=()=>{ if(this.r!==r) return; fine(); if(!avuto) dice('Non ho sentito niente. Tocca il microfono e riprova.'); };
     this.stato(true); dice(''); try{ r.start(); }catch{ fine(); dice('La voce qui non funziona. Puoi scrivere qui sotto.'); }
   },
-  di(t){ if(!t||Dati.mio('risposte','si')!=='si'||!window.speechSynthesis) return; try{ this.zitto(); const u=new SpeechSynthesisUtterance(t); u.lang='it-IT'; const v=speechSynthesis.getVoices().find(v=>/^it/i.test(v.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }catch{} },
+  di(t){ if(!t||Dati.mio('risposte','si')!=='si') return; if(PONTE) return PONTE.di(t); if(!window.speechSynthesis) return; try{ this.zitto(); const u=new SpeechSynthesisUtterance(t); u.lang='it-IT'; const v=speechSynthesis.getVoices().find(v=>/^it/i.test(v.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }catch{} },
   // «voce» vuota: la risposta si legge soltanto. Vale per i soldi, perché in macchina può esserci un cliente
   rispondi(html,voce,tasti=[]){ const e=$('.risposta',D()); if(!e) return; this.tasti=tasti.map(x=>x[1]); e.innerHTML=`<div class="bianco">${html}</div>${tasti.map(([t],i)=>`<button type="button" class="tasto pieno" data-s="fai" data-v="${i}">${t}</button>`).join('')}`; const s=$('.esempi',D()); if(s) s.hidden=true; const m=$('.gran-mic span',D()); if(m) m.textContent='Chiedi altro'; $('.sentito',D()).scrollIntoView({block:'start'}); this.di(voce); },
   riempi(o,detto){ const f=$('form',D()); if(!f) return; for(const [k,v] of Object.entries(o)){ if(v==null) continue; const c=f.elements[k]; if(!c) continue; if(c instanceof RadioNodeList){ for(const r of c) r.checked=r.value===String(v); } else c.value=typeof v==='number'?String(v).replace('.',','):v; } document.activeElement?.blur?.(); if(detto){ const p=document.createElement('p'); p.className='detto-qui'; p.setAttribute('role','status'); p.textContent=detto; (f.querySelector('.dentro')||f).prepend(p); D().scrollTop=0; } setTimeout(()=>{ if($('form',D())===f) impronteF=''; },20); },

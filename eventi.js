@@ -69,7 +69,7 @@ const Eventi={
   rifai(fuoco){ const f=$('#ev-filtri'), e=$('#ev-elenco'); if(!e) return; f.innerHTML=this.filtri(); e.innerHTML=this.elenco(); if(fuoco) $(fuoco,$('main'))?.focus({preventScroll:true}); },
   vaiA(x){ V.ev={...this.nuovo(),...x}; V.evTieni=true; chiudi(); if(pagina==='eventi') disegna(true); else location.hash='eventi'; }
 };
-addEventListener('resize',()=>{ if(io&&pagina==='eventi'&&Eventi.L!==Eventi.largo()) disegna(); });
+addEventListener('resize',()=>{ if(typeof io!=='undefined'&&io&&pagina==='eventi'&&Eventi.L!==Eventi.largo()) disegna(); });
 let tCerca; document.addEventListener('input',e=>{ if(e.target.id!=='ev-cerca') return; clearTimeout(tCerca); tCerca=setTimeout(()=>{ const s=Eventi.s(); s.cerca=e.target.value.trim(); s.sez={}; Eventi.rifai(); },180); });
 document.addEventListener('keydown',e=>{ if(e.target.id==='ev-cerca'&&e.key==='Enter') e.target.blur(); });
 const azioniEventi={

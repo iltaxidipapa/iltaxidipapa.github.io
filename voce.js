@@ -1,7 +1,7 @@
 // «Dillo a voce»: si parla, l'app scrive l'importo e indica il cartello giusto. A salvare è sempre il dito
 'use strict';
 const Voce={
-  R:window.SpeechRecognition||window.webkitSpeechRecognition, r:null,
+  R:PONTE?OrecchioAuto:window.SpeechRecognition||window.webkitSpeechRecognition, r:null,
   // i numeri scritti in lettere, da zero a novemila
   N:{zero:0,un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12,tredici:13,quattordici:14,quindici:15,sedici:16,diciassette:17,diciotto:18,diciannove:19},
   D:{venti:20,trenta:30,quaranta:40,cinquanta:50,sessanta:60,settanta:70,ottanta:80,novanta:90},
