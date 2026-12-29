@@ -303,7 +303,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--testo);box-shadow:inset 0 0
 .passi{padding-left:1.4rem;margin:.9rem 0}.passi li{margin:.5rem 0}
 [data-plancia] nav{top:0;right:auto;width:4.7rem;flex-direction:column;border-top:0;border-right:2px solid var(--nav2);padding:.35rem 0}[data-plancia] nav a{justify-content:center;font-size:.76rem}[data-plancia] nav a>span{width:2.7rem;height:2.2rem}
 [data-plancia] main{margin-left:4.7rem;padding-bottom:0;min-height:100dvh}[data-plancia] #avviso{left:calc(4.7rem + 1rem);bottom:1rem}
-[data-plancia] .corpo{max-width:none}[data-plancia] .foto,[data-plancia] [data-a=fotokm],[data-plancia] a[href="#esporta"]{display:none}
+[data-plancia] .corpo{max-width:none}[data-plancia] .foto,[data-plancia] [data-a=fotokm],[data-plancia] a[href="#esporta"],[data-plancia] a[href="#documenti"]{display:none}
 /* Oggi: a sinistra il taxi e quello che si tocca di più, a destra dove conviene andare */
 [data-plancia] .scena{display:none}[data-plancia] .cruscotto .cielo{padding:.55rem 0 .5rem;overflow:hidden}[data-plancia] .saluto{font-size:1.3rem}[data-plancia] .cielo .giorni{display:none}
 [data-plancia] .giornata{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);flex:1}[data-plancia] .corsia{--r:.72rem;margin-top:0;padding-right:.7rem}[data-plancia] .corsia::before{top:0}[data-plancia] .giornata .dopo{padding:.9rem .9rem 1.4rem .3rem}[data-plancia] .dopo>h2:first-child{margin-top:.1rem}
@@ -328,3 +328,8 @@ html[data-plancia]{font-size:clamp(14px,4.15dvh,20px)}html[data-plancia][data-te
 .basso .saluto{font-size:1.15rem}
 /* saluto e data sulla stessa riga: quando il meteo è lungo due righe «Ho bisogno» resta in vista */
 [data-plancia] .cielo .saluto,[data-plancia] .cielo .oggi-e{display:inline-block;margin:0 .7rem 0 0;vertical-align:baseline}
+
+/* ---- documenti */
+.foto-doc{display:grid;gap:.6rem;margin:.2rem 0 .6rem}.foto-doc label{position:relative;cursor:pointer}.foto-doc input{position:absolute;opacity:0;width:1px;height:1px}.foto-doc label:focus-within{outline:3px solid var(--giallo);outline-offset:2px}
+.foglio-doc{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;padding:.55rem 0;border-bottom:2px solid var(--filo)}.fogli-doc:not(:empty){margin-bottom:.8rem}.foglio-doc .min{width:3.4rem;height:3.4rem;display:grid;place-items:center;overflow:hidden;border-radius:.3rem;border:2px solid var(--filo);flex:none}.foglio-doc .min img{width:100%;height:100%;object-fit:cover}.foglio-doc .min svg.i{width:1.8rem;height:1.8rem}.foglio-doc>b{flex:1 1 4.5rem}.tasti-doc{display:flex;flex-wrap:wrap;gap:.5rem}
+.vedi-doc .pagina{overflow:auto;margin-bottom:.8rem;border-radius:.3rem}.vedi-doc .pagina img{display:block;width:100%;border:2px solid var(--filo);border-radius:.3rem;background:#fff;cursor:zoom-in}.vedi-doc .pagina.vicino img{width:250%;max-width:none;cursor:zoom-out}

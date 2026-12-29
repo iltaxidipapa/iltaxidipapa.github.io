@@ -11,7 +11,7 @@ function vicini(k,eco,n=3){ if(!Dove.pos) return null; const l=puntiDi(k).map(p=
 const Parla={
   r:null, ultimo:'',
   // ---- le parole
-  sezione(s){ const m={oggi:'oggi|inizio|casa|schermata iniziale',incassi:'incassi|incasso',dove:'dove',mappa:'mappa|cartina',eventi:'eventi|spettacoli|concerti',rifornimenti:'rifornimenti|rifornimento',spese:'spese|spesa',chilometri:'chilometri|km',calendario:'calendario|agenda|note',radiotaxi:'radiotaxi|radio taxi|buoni',veicolo:'veicolo|macchina|auto|scadenze',impostazioni:'impostazioni',esporta:'excel|esporta',altro:'altro',auto:'modalita in auto|in auto|schermata auto'}; for(const k in m) if(new RegExp(`^ (${m[k]}) $`).test(s)) return k; return null; },
+  sezione(s){ const m={oggi:'oggi|inizio|casa|schermata iniziale',incassi:'incassi|incasso',dove:'dove',mappa:'mappa|cartina',eventi:'eventi|spettacoli|concerti',rifornimenti:'rifornimenti|rifornimento',spese:'spese|spesa',chilometri:'chilometri|km',calendario:'calendario|agenda|note',radiotaxi:'radiotaxi|radio taxi|buoni',veicolo:'veicolo|macchina|auto|scadenze',documenti:'documenti|documento',impostazioni:'impostazioni',esporta:'excel|esporta',altro:'altro',auto:'modalita in auto|in auto|schermata auto'}; for(const k in m) if(new RegExp(`^ (${m[k]}) $`).test(s)) return k; return null; },
   posto(s){
     const A={centrale:/ (stazione )?centrale /,garibaldi:/ garibaldi /,rogoredo:/ rogoredo /,lambrate:/ lambrate /,LIN:/ linate /,MXP:/ malpensa /,BGY:/ (orio|orio al serio|aeroporto di bergamo) /}; if(!/ (via|viale|corso|piazza|piazzale|largo) /.test(s)) for(const k in A) if(A[k].test(s)) return {tipo:'arrivo',id:k,nome:LUOGHI_ARRIVO[k].nome,...LUOGHI_ARRIVO[k],tipo2:LUOGHI_ARRIVO[k].tipo,tipo:'arrivo'};
     const mio=Dati.righe('luoghi').filter(x=>piano(x.nome).trim().length>2&&s.includes(piano(x.nome))).sort((a,b)=>b.nome.length-a.nome.length)[0]; if(mio) return {tipo:'mio',nome:mio.nome,lat:mio.lat,lng:mio.lng};
@@ -40,7 +40,7 @@ const Parla={
     if(h(/^ (ricordami|ricorda|ricordati|promemoria|appunta|appuntati|annota|nota|((segna|scrivi|aggiungi|nuova|metti) (una |un )?(nota|appunto|promemoria))) /)) return {che:'nota',...this.nota(t)};
     if(h(/ (ho bisogno|aiuto|aiutami|soccorso|emergenza) /)&&!q8&&!wc&&!pt&&!h(/ (tradu\w+|taxi) /)) return {che:'aiuto'};
     if(h(/ (correggi|cambia|modifica|sbagliat[oa]|annulla|elimina|cancella|togli) /)&&h(/ (corsa|ultima|importo) /)) return {che:'ultima'};
-    const ap=s.match(/^ (apri|mostra|mostrami|fammi vedere|vai a|vai al|vai alla|vai ai|vai alle|vai agli|vai su|vai in|torna a) (?:(?:la|le|il|i|gli|lo|l|sezione) )*(.*)$/), sez=this.sezione(ap?' '+ap[2]:s); if(sez) return {che:'apri',sez};
+    const ap=s.match(/^ (apri|mostra|mostrami|fammi vedere|vai a|vai al|vai alla|vai ai|vai alle|vai agli|vai su|vai in|torna a) (?:(?:la|le|il|i|gli|lo|l|sezione) )*(.*)$/), sez=this.sezione(ap?' '+ap[2]:s); if(sez) return {che:'apri',sez}; const doc=ap&&Carte.trova(ap[2]); if(doc) return {che:'documento',id:doc.id};
     if(h(/ (traduttore|traduci|traduzione|straniero|stranieri) /)) return {che:'traduci'};
     if(h(/ (scade|scadono|scadenza|scadenze|revisione|bollo|tagliando|tassametro) /)&&!so.importo) return {che:'scadenza',s};
     if(q&&h(/ (incassare|devono|sospeso|sospesi|manca|mancano|arretrati) /)&&h(/ (incassare|devono|buoni|buono|radiotaxi|app|corse|soldi) /)) return {che:'sospesi'};
@@ -96,6 +96,7 @@ const Parla={
     if(!k){ $('.esempi',D()).hidden=false; $('.risposta',D()).innerHTML='<div class="bianco"><p>Questo non lo so ancora fare. Qui sotto trovi qualche esempio.</p></div>'; return this.di('Questo non lo so ancora fare.'); }
     try{ await this[k.che==='apri'?'apriSez':'r_'+k.che](k); }catch(x){ console.error(x); Guasti.segna('comando a voce',x); this.rispondi('<p>Qualcosa non ha funzionato. Riprova.</p>',''); }
   },
+  r_documento({id}){ chiudi(); Az.documento(id); },
   apriSez({sez}){ chiudi(); if(pagina===sez) disegna(true); else location.hash=sez; },
   r_aiuto(){ if(io.ruolo==='papa') Az.aiuto(); else this.rispondi('<p>Il tasto «Ho bisogno» lo ha solo papà: ti manda un messaggio con il posto dove si trova.</p>',''); },
   r_corsa({importo,metodo}){ Az.corsa(); const f=$('form',D()); if(importo) this.riempi({importo:importo.toFixed(2).replace('.',',')}); const m=metodo&&$(`[data-s=metodo][data-v=${metodo}]`,D()), d=importo?m?`Ho capito ${eur(importo)}, ${METODI[metodo][0].toLowerCase()}. Se è giusto tocca il cartello segnato.`:`Ho capito ${eur(importo)}. Ora tocca come ti hanno pagato.`:''; const p=$('.detto',D())||$('.come',D()); if(d) p.textContent=d; if(m){ m.classList.add('giusto'); m.scrollIntoView({block:'nearest'}); m.focus({preventScroll:true}); } if(!importo) f.importo.focus(); },

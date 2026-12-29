@@ -21,12 +21,13 @@ const COLONNE={
   radiotaxi:{titolo:'',telefono:null,testo:null},
   spese:{giorno:null,tipo:'',importo:0,nota:null},
   eventi:{nome:'',luogo:null,dal:null,al:null,ora:null,nota:null},
+  documenti:{nome:'',nota:null,pagine:[]},
   code:{quando:null,luogo:'',livello:'normale'},
   impostazioni:{valori:{}}
 };
 const TABELLE=Object.keys(COLONNE);
 // campi obbligatori per l'archivio: ci devono essere sempre quando una riga nasce
-const SERVONO={corse:['quando','importo','metodo'],rifornimenti:['quando','importo'],km_giorni:['giorno'],note:['giorno','testo'],luoghi:['nome','tipo','lat','lng'],interventi:['giorno','tipo'],scadenze:['nome'],radiotaxi:['titolo'],spese:['giorno','tipo','importo'],eventi:['nome','dal'],code:['quando','luogo','livello'],impostazioni:['valori']};
+const SERVONO={corse:['quando','importo','metodo'],rifornimenti:['quando','importo'],km_giorni:['giorno'],note:['giorno','testo'],luoghi:['nome','tipo','lat','lng'],interventi:['giorno','tipo'],scadenze:['nome'],radiotaxi:['titolo'],spese:['giorno','tipo','importo'],eventi:['nome','dal'],documenti:['nome','pagine'],code:['quando','luogo','livello'],impostazioni:['valori']};
 const Banca={
   db:null,
   apri(){ return this.db||(this.db=new Promise((ok,no)=>{ const r=indexedDB.open('buona-strada',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); })); },
@@ -59,13 +60,20 @@ const Dati={
   una(t,id){ const r=(this.t[t]||{})[id]; return r&&!r.eliminato?r:null; },
   inCoda(){ return Object.keys(this.coda).length+Object.values(this.codaFoto).filter(x=>x==='su').length; },
   // foto: restano sul telefono finché non sono arrivate nell'archivio
-  async fotoMetti(blob){ const n=Date.now().toString(36)+'-'+crypto.randomUUID().slice(0,8)+'.jpg', p=this.utente.uid+':'; this.codaFoto[n]='su'; await Banca.scrivi({[p+'foto:'+n]:blob}); await this.scrivi(['codafoto'],({codafoto:q={}})=>({codafoto:{...q,[n]:'su'}})); return n; },
+  // i documenti (nome che comincia con «doc-») hanno un archivio loro e restano anche sul telefono, per quando non c'è rete
+  _dove:n=>sb.storage.from(n.startsWith('doc-')?'documenti':'scontrini'),
+  async fotoMetti(blob,est='jpg',pre=''){ const n=pre+Date.now().toString(36)+'-'+crypto.randomUUID().slice(0,8)+'.'+est, p=this.utente.uid+':'; this.codaFoto[n]='su'; await Banca.scrivi({[p+'foto:'+n]:blob}); await this.scrivi(['codafoto'],({codafoto:q={}})=>({codafoto:{...q,[n]:'su'}})); return n; },
   async fotoTogli(n){ const p=this.utente.uid+':', mai=this.codaFoto[n]==='su'; if(mai) delete this.codaFoto[n]; else this.codaFoto[n]='via'; await Banca.scrivi({[p+'foto:'+n]:null}); await this.scrivi(['codafoto'],({codafoto:q={}})=>{ q={...q}; if(mai) delete q[n]; else q[n]='via'; return {codafoto:q}; }); },
-  async fotoLeggi(n){ const b=await Banca.leggi(this.utente.uid+':foto:'+n); if(b) return b; if(!navigator.onLine||!this.utente.archivio) return null; try{ const {data,error}=await sb.storage.from('scontrini').download(this.utente.archivio+'/'+n); return error?null:data; }catch{ return null; } },
-  async _foto(p){ for(const [n,che] of Object.entries(this.codaFoto)){ const via=this.utente.archivio+'/'+n, arch=sb.storage.from('scontrini');
-      if(che==='su'){ const b=await Banca.leggi(p+'foto:'+n); if(b){ const {error}=await arch.upload(via,b,{contentType:'image/jpeg',upsert:true}); if(error) throw error; } }
+  async fotoLeggi(n){ const b=await Banca.leggi(this.utente.uid+':foto:'+n); if(b) return b; if(!navigator.onLine||!this.utente.archivio) return null; try{ const {data,error}=await this._dove(n).download(this.utente.archivio+'/'+n); if(!error&&data&&n.startsWith('doc-')) await this._tieni(n,data).catch(()=>{}); return error?null:data; }catch{ return null; } },
+  async _foto(p){ for(const [n,che] of Object.entries(this.codaFoto)){ const via=this.utente.archivio+'/'+n, arch=this._dove(n);
+      if(che==='su'){ const b=await Banca.leggi(p+'foto:'+n); if(b){ const {error}=await arch.upload(via,b,{contentType:n.endsWith('.pdf')?'application/pdf':'image/jpeg',upsert:true}); if(error) throw error; } }
       else{ const {error}=await arch.remove([via]); if(error) throw error; }
-      if(this.codaFoto[n]===che){ delete this.codaFoto[n]; await this.scrivi(['codafoto'],({codafoto:q={}})=>{ q={...q}; if(q[n]===che) delete q[n]; return {codafoto:q}; }); await Banca.scrivi({[p+'foto:'+n]:null}); } } },
+      if(this.codaFoto[n]===che){ delete this.codaFoto[n]; await this.scrivi(['codafoto'],({codafoto:q={}})=>{ q={...q}; if(q[n]===che) delete q[n]; return {codafoto:q}; }); if(che==='su'&&n.startsWith('doc-')) await this._tieni(n); else await Banca.scrivi({[p+'foto:'+n]:null}); } } },
+  async _tieni(n,b){ const p=this.utente.uid+':'; if(b) await Banca.scrivi({[p+'foto:'+n]:b}); await Banca.cambia([p+'docqui'],v=>({[p+'docqui']:[...new Set([...(v[p+'docqui']||[]),n])]})); },
+  // porta qui i documenti aggiunti dall'altro e toglie quelli che non ci sono più
+  async documentiQui(){ if(this._docs||PONTE||!this.utente?.archivio) return; this._docs=true; try{ const u=this.utente, p=u.uid+':', servono=new Set(this.righe('documenti').flatMap(r=>r.pagine||[])), qui=(await Banca.leggi(p+'docqui'))||[];
+      const via=qui.filter(n=>!servono.has(n)&&!this.codaFoto[n]); if(via.length&&this.utente===u){ await Banca.scrivi(Object.fromEntries(via.map(n=>[p+'foto:'+n,null]))); await Banca.cambia([p+'docqui'],v=>({[p+'docqui']:(v[p+'docqui']||[]).filter(n=>!via.includes(n))})); }
+      for(const n of servono) if(!qui.includes(n)&&!this.codaFoto[n]&&navigator.onLine&&this.utente===u) await this.fotoLeggi(n); }catch(e){ console.warn('documenti',e); } this._docs=false; },
   // «base» è la riga com'era aprendo il modulo: quello che non si è toccato non si rimanda, può averlo cambiato l'altro
   async salva(t,dati,base){
     if(base){ dati={...dati}; for(const c of Object.keys(dati)) if(c!=='id'&&JSON.stringify(dati[c]??null)===JSON.stringify(base[c]??null)) delete dati[c]; }
@@ -120,7 +128,7 @@ const Dati={
       }
       const {data:m,error:em}=await sb.from('messaggi').select('*').order('creato_il'); if(em) throw em;
       if(JSON.stringify(m)!==JSON.stringify(this.messaggi)){ this.messaggi=m; cambiato=true; await this.scrivi(['messaggi'],()=>({messaggi:m})); }
-      await this._foto(p);
+      await this._foto(p); this.documentiQui();
       this.segno=segno; this.stato=this.errore?'errore':'ok'; if(this.errore) Guasti.segna('invio dei dati',this.errore); Guasti.invia();
     }catch(e){ console.warn('sincronizzazione',e); Guasti.segna('invio dei dati',e); this.stato=navigator.onLine?'errore':'offline'; }
     this.alCambio(!cambiato);

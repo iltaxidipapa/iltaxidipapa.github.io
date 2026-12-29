@@ -30,6 +30,7 @@ const Tour={
       ['calendario','.mese','Calendario',`${alt('Calendario')} Tocca un giorno per scrivere una nota. Il giorno giusto la ritrovi in Oggi.`,'calendario'],
       ['radiotaxi','main .foglio','Radiotaxi',`${alt('Radiotaxi')} I numeri utili e i buoni ancora da incassare: quando ti pagano, li segni qui.`,'radiotaxi'],
       ['veicolo','.scad','Scadenze dell’auto',`${alt('Veicolo')} Revisione, bollo, tagliando. Verde è a posto, giallo si avvicina, rosso è scaduta.`,'veicolo',()=>{ V.veic='scadenze'; }],
+      ...(PONTE?[]:[['documenti','main .piu','Documenti',`${alt('Documenti')} Libretto, patente, carta d’identità: li fotografi o scegli il PDF, dai il nome che vuoi e li ritrovi qui, anche senza rete.`,'documenti']]),
       ['impostazioni','[data-a=tour]','Per rifare il giro',`${alt('Impostazioni')} Tocca qui quando vuoi rivedere tutto. Più in basso ci sono la grandezza del testo, i colori e il cestino, per riprendere quello che hai eliminato.`,'impostazioni'],
       ['oggi',null,'È tutto','Non serve ricordarsi ogni cosa: comincia dalle corse, il resto viene da sé.']
     ];
@@ -66,7 +67,7 @@ const Tour={
   },
   chiudi(muto){
     if(!this.el) return; clearInterval(this.t2); clearTimeout(this.t1); this.el.remove(); this.el=null; const finito=this.i===this.passi.length-1, primo=this.primo; this.i=-1; const a=$('#app'); a.inert=false; document.documentElement.style.overflow='';
-    if(muto) return; if(primo) Dati.setMio({benvenuto:true,novita:'4.1'}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
+    if(muto) return; if(primo) Dati.setMio({benvenuto:true,novita:'4.3'}); history.replaceState(null,'','#oggi'); vai(); setTimeout(postino,900); if(!finito) avvisa('Il giro dell’app lo ritrovi in Impostazioni',null,'',5000);
   }
 };
 addEventListener('resize',()=>Tour.posa()); addEventListener('keydown',e=>{ if(!Tour.el) return; if(e.key==='Escape') Tour.chiudi(); else if(e.key==='ArrowRight') Tour.vai(Tour.i+1); else if(e.key==='ArrowLeft'&&Tour.i) Tour.vai(Tour.i-1); });
