@@ -11,7 +11,7 @@ const Tour={
       ['oggi','.duo [data-a=parla]','Parla con l’app',`${Voce.R?'Tocca il microfono e parla':'Tocca qui e scrivi'}: «segna 23 e 50 carta», «portami al Q8 più vicino», «chi esce stasera?». Prima di salvare controlli sempre tu.`,'oggi'],
       ['oggi','.duo a','In auto','Tasti molto grandi per quando sei fermo in macchina: corsa, dove andare, benzina e microfono.','oggi'],
       ...(papa?[['oggi','.bisogno','Se hai bisogno',`Prepara un messaggio per ${a} con il posto dove sei. Tocca WhatsApp o SMS, poi Invia.`,'oggi']]:[]),
-      ['oggi','.velo','L’incasso è nascosto','Così il cliente non lo vede. Toccalo per vederlo: dopo mezzo minuto si copre di nuovo da solo.','oggi'],
+      ['oggi','.velo','L’incasso è nascosto','Così il cliente non vede quanto hai fatto e quante corse. Tocca qui per vederli: dopo mezzo minuto si coprono di nuovo da soli.','oggi'],
       ['oggi','.traduci','Cliente straniero','Tocca <b>Traduci</b>: si apre Google Traduttore. Lì tocca <b>Traduzione dal vivo</b> o <b>Conversazione</b>, scegli la lingua e parlate a turno: traduce lui.','oggi'],
       ['oggi','#meteo','Il tempo','Le previsioni a Milano. Toccale per leggerle in grande.','oggi'],
       ['oggi','#consiglio','Dove conviene andare','La freccia indica il posto dove stanno per arrivare più persone.','oggi'],
