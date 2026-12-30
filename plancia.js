@@ -19,6 +19,14 @@ const Plancia={
     d.append(t); d.classList.add('con-tasti'); scegli(campi.find(x=>x.hasAttribute('data-fuoco'))||campi[0]);
   }
 };
+// quanto ci mette lo schermo dell'auto: attesa prima che il tocco arrivi all'app, tempo per disegnare, fotogrammi al secondo. Si legge in fondo a Impostazioni, resta solo in memoria
+Plancia.misura={
+  l:[], pronta:0,
+  prendi(e){ if(!Plancia.info.auto||!e.isTrusted) return; const t0=performance.now(), v={attesa:Math.max(0,t0-e.timeStamp)}; requestAnimationFrame(()=>requestAnimationFrame(()=>{ v.disegno=performance.now()-t0; let n=0; const t1=performance.now(), giro=()=>{ n++; const d=performance.now()-t1; if(d<400) return requestAnimationFrame(giro); v.fps=n*1000/d; this.l.push(v); if(this.l.length>30) this.l.shift(); }; requestAnimationFrame(giro); })); },
+  testo(){ if(this.l.length<3) return ''; const m=k=>{ const a=this.l.map(x=>x[k]).sort((x,y)=>x-y); return Math.round(a[a.length>>1]); }; return `Velocità in auto: attesa ${m('attesa')}, disegno ${m('disegno')} millesimi, ${m('fps')} immagini al secondo, avvio ${Math.round(this.pronta/100)/10} s.<br>`; }
+};
+addEventListener('click',e=>Plancia.misura.prendi(e),true);
+addEventListener('load',()=>{ Plancia.misura.pronta=performance.now(); });
 if(new URLSearchParams(location.search).has('auto')){ Plancia.scelta(true); history.replaceState(null,'',location.pathname+location.hash); }
 Plancia.decidi();
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{ if(Plancia.scelta()&&Plancia.decidi()&&typeof disegna==='function') disegna(); });

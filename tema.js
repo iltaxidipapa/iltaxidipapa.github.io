@@ -24,6 +24,7 @@ const astro=()=>`<svg class="astro giorno" viewBox="-60 -60 120 120"><circle r="
 const cade=(m,c)=>`<svg class="cade ${c}"><rect width="100%" height="100%" fill="url(#p-${m})"/></svg>`;
 const GOCCE=[[4,3.1,1,0],[17,.5,.7,1],[31,5.2,.8,0],[44,2.4,1.1,1],[53,6.6,.7,0],[62,.9,.9,0],[68,4.4,.75,1],[80,6,1,0],[91,7.4,.8,1],[10,7.6,.8,0],[38,8.4,.7,0],[95,1,.7,0]].map(([x,y,l,s],i)=>`<svg class="goccia${s?' scivola':''}" style="left:${x}%;top:${y}rem;width:${l}rem;height:${(l*1.3).toFixed(2)}rem;animation-delay:-${i*1.7}s"><use href="#d-goccia"/></svg>`).join('');
 function strati(terra){
+  if(Plancia.si) return ''; // in auto niente cielo animato: ogni movimento è video da ricreare e il telefono rallenta
   const [t,forza]=(document.documentElement.dataset.cielo||'').split(' '), piove=t==='pioggia'||t==='temporale', banchi='<i class="banco"></i><i class="banco b2"></i>';
   if(terra) return piove?cade('pioggia','')+(forza==='forte'?cade('pioggia2','lenta'):''):t==='neve'?cade('neve','fiocchi')+cade('neve2','fiocchi lenta'):t==='nebbia'?banchi:'';
   if(t==='sole') return astro();
